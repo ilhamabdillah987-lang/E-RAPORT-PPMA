@@ -70,6 +70,8 @@ import {
   Download,
   UserPlus,
   Send,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 
 export default function App() {
@@ -240,6 +242,7 @@ export default function App() {
   >('input-nilai');
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
   // Initial cleanup of old sample data from localStorage
   useEffect(() => {
@@ -890,71 +893,202 @@ export default function App() {
       ? 'input-nilai'
       : currentMenu;
 
-  return (
-    <div className="min-h-screen bg-slate-100 text-slate-800 font-sans flex flex-col print:bg-white print:min-h-0 print:p-0 print:m-0">
-      {/* Top Navbar (Hidden in Print) */}
-      <header className="no-print sticky top-0 z-40 bg-emerald-900 text-white shadow-md border-b border-emerald-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          {/* Logo & Pesantren Title */}
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="lg:hidden p-2 text-emerald-200 hover:text-white hover:bg-emerald-800 rounded-xl cursor-pointer"
-            >
-              {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
+  const activeNavItem = navItems.find((item) => item.id === effectiveMenu) || navItems[0];
 
+  return (
+    <div className="min-h-screen bg-slate-100 text-slate-800 font-sans flex flex-col lg:flex-row print:block print:bg-white print:min-h-0 print:p-0 print:m-0 print-shell-reset">
+      {/* Mobile Sidebar Backdrop */}
+      {isMobileMenuOpen && (
+        <div
+          className="no-print fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-[1px] lg:hidden"
+          onClick={() => setIsMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Left Sidebar Navigation (Hidden in Print) */}
+      <aside
+        className={`no-print fixed inset-y-0 left-0 z-50 bg-emerald-950 text-white border-r border-emerald-900 flex flex-col transition-all duration-200 lg:sticky lg:top-0 lg:h-screen shrink-0 ${
+          isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        } ${isSidebarCollapsed ? 'w-72 lg:w-[76px]' : 'w-72'}`}
+      >
+        {/* Sidebar Brand Header */}
+        <div className="h-16 px-4 flex items-center justify-between gap-2 border-b border-emerald-900/80 shrink-0">
+          <div className={`flex items-center gap-3 min-w-0 ${isSidebarCollapsed ? 'lg:justify-center lg:w-full' : ''}`}>
             {settings.logoUrl ? (
-              <div className="w-10 h-10 bg-white rounded-xl p-0.5 flex items-center justify-center shadow-xs">
+              <div className="w-9 h-9 bg-white rounded-xl p-0.5 flex items-center justify-center shadow-xs shrink-0">
                 <img
                   src={settings.logoUrl}
                   alt="Logo Pesantren"
                   className="w-full h-full object-contain"
                 />
               </div>
-            ) : null}
+            ) : (
+              <div className="w-9 h-9 bg-emerald-800/80 rounded-xl flex items-center justify-center border border-emerald-700/60 shrink-0">
+                <GraduationCap className="w-5 h-5 text-emerald-300" />
+              </div>
+            )}
 
-            <div>
-              <h1 className="text-xs uppercase font-extrabold tracking-widest text-emerald-300">
+            <div className={`min-w-0 ${isSidebarCollapsed ? 'lg:hidden' : ''}`}>
+              <p className="text-[10px] uppercase font-extrabold tracking-widest text-emerald-400 truncate">
                 RAPORT SANTRI DIGITAL
-              </h1>
-              <p className="text-sm font-bold text-white tracking-wide truncate max-w-[200px] sm:max-w-none">
+              </p>
+              <p className="text-xs font-bold text-white tracking-wide truncate">
                 {settings.namaPesantren}
               </p>
             </div>
           </div>
 
-          {/* User Profile & Logout */}
-          <div className="flex items-center gap-3">
+          {/* Close button on mobile */}
+          <button
+            type="button"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="lg:hidden p-2 text-emerald-300 hover:text-white hover:bg-emerald-900 rounded-lg cursor-pointer shrink-0"
+            aria-label="Tutup Menu"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          {/* Collapse/Expand button on desktop */}
+          {!isSidebarCollapsed && (
+            <button
+              type="button"
+              onClick={() => setIsSidebarCollapsed(true)}
+              className="hidden lg:flex p-1.5 text-emerald-300/80 hover:text-white hover:bg-emerald-900 rounded-lg cursor-pointer shrink-0 transition-colors"
+              title="Perkecil Sidebar"
+              aria-label="Perkecil Sidebar"
+            >
+              <PanelLeftClose className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        {/* Expand button when collapsed on desktop */}
+        {isSidebarCollapsed && (
+          <div className="hidden lg:flex justify-center py-2.5 border-b border-emerald-900/60">
+            <button
+              type="button"
+              onClick={() => setIsSidebarCollapsed(false)}
+              className="p-2 text-emerald-300 hover:text-white hover:bg-emerald-900 rounded-lg cursor-pointer transition-colors"
+              title="Perlebar Sidebar"
+              aria-label="Perlebar Sidebar"
+            >
+              <PanelLeftOpen className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Sidebar Navigation Links */}
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5">
+          {!isSidebarCollapsed && (
+            <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-emerald-400/75">
+              Menu Utama
+            </p>
+          )}
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = effectiveMenu === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setCurrentMenu(item.id);
+                  setIsMobileMenuOpen(false);
+                }}
+                title={isSidebarCollapsed ? `${item.label} — ${item.desc}` : undefined}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer min-h-[44px] ${
+                  isSidebarCollapsed ? 'lg:justify-center lg:px-0' : ''
+                } ${
+                  isActive
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'text-emerald-100/85 hover:text-white hover:bg-emerald-900/70'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <div className={`min-w-0 flex-1 ${isSidebarCollapsed ? 'lg:hidden' : ''}`}>
+                  <div className="text-xs font-bold leading-tight truncate">
+                    {item.label}
+                  </div>
+                  <div
+                    className={`text-[10px] leading-tight truncate mt-0.5 ${
+                      isActive ? 'text-emerald-100/90' : 'text-emerald-300/65'
+                    }`}
+                  >
+                    {item.desc}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Sidebar Footer: Quick Logout */}
+        <div className="p-3 border-t border-emerald-900/80 shrink-0">
+          <button
+            type="button"
+            onClick={handleLogout}
+            title="Keluar dari Akun"
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-emerald-900/70 hover:bg-rose-900/90 text-emerald-100 hover:text-white text-xs font-bold transition-colors cursor-pointer min-h-[40px] ${
+              isSidebarCollapsed ? 'lg:justify-center lg:px-0' : ''
+            }`}
+          >
+            <LogOut className="w-4 h-4 shrink-0" />
+            <span className={isSidebarCollapsed ? 'lg:hidden' : ''}>Keluar dari Akun</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Right Main Workspace */}
+      <div className="flex-1 flex flex-col min-w-0 print:block print:w-full print:m-0 print:p-0 print:bg-white print-shell-reset">
+        {/* Top Contextual Header Bar (Hidden in Print) */}
+        <header className="no-print sticky top-0 z-30 bg-white border-b border-slate-200 h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 shrink-0">
+          {/* Left: Mobile Drawer Button & Active Page Heading */}
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setIsMobileMenuOpen(true)}
+              className="lg:hidden p-2 text-slate-700 hover:text-emerald-800 hover:bg-slate-100 rounded-xl cursor-pointer shrink-0"
+              aria-label="Buka Menu Sidebar"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <div className="min-w-0">
+              <h1 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+                {activeNavItem?.label || 'Raport Santri Digital'}
+              </h1>
+              <p className="text-[11px] text-slate-500 font-medium truncate hidden sm:block">
+                {activeNavItem?.desc || settings.namaPesantren}
+              </p>
+            </div>
+          </div>
+
+          {/* Right: User Profile & Logout */}
+          <div className="flex items-center gap-3 shrink-0">
             {currentUser.photoUrl ? (
               <img
                 src={currentUser.photoUrl}
                 alt=""
                 referrerPolicy="no-referrer"
-                className="w-9 h-9 rounded-full object-cover border-2 border-emerald-400/60 shadow-xs"
+                className="w-9 h-9 rounded-full object-cover border border-slate-200"
               />
             ) : (
-              <div className="w-9 h-9 rounded-full bg-emerald-800 text-emerald-100 flex items-center justify-center font-bold text-xs border border-emerald-600/50">
+              <div className="w-9 h-9 rounded-full bg-emerald-900 text-white flex items-center justify-center font-bold text-xs">
                 {(currentUser.namaLengkap || currentUser.fullName || 'U')[0]}
               </div>
             )}
 
             <div className="hidden md:flex flex-col text-right">
-              <span className="text-xs font-bold text-white flex items-center gap-1.5 justify-end">
-                <span>{currentUser.namaLengkap || currentUser.fullName}</span>
-                {currentUser.authProvider === 'google' && (
-                  <span className="px-1.5 py-0.2 rounded-full text-[9px] font-black bg-emerald-500/30 text-emerald-300 border border-emerald-400/30">
-                    Google
-                  </span>
-                )}
+              <span className="text-xs font-bold text-slate-900">
+                {currentUser.namaLengkap || currentUser.fullName}
               </span>
-              <span className="text-[10px] text-emerald-300 font-semibold tracking-wider">
+              <span className="text-[11px] text-slate-500 font-medium">
                 {currentUser.role === 'admin'
                   ? 'Administrator'
                   : currentUser.role === 'walikelas'
-                  ? `Wali Kelas • ${currentUser.email || currentUser.username} (${currentUser.kelasAkses || currentUser.assignedClass || settings.namaKelas})`
-                  : `Guru Pengajar • ${currentUser.email || currentUser.username}`}
+                  ? `Wali Kelas · ${currentUser.email || currentUser.username} (${currentUser.kelasAkses || currentUser.assignedClass || settings.namaKelas})`
+                  : `Guru Pengajar · ${currentUser.email || currentUser.username}`}
               </span>
             </div>
 
@@ -962,76 +1096,17 @@ export default function App() {
               type="button"
               id="btn-keluar-akun"
               onClick={handleLogout}
-              className="px-3 py-2 bg-emerald-800/90 hover:bg-rose-900 text-emerald-100 hover:text-white rounded-xl transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold border border-emerald-700/60 shadow-xs"
+              className="px-3.5 py-2 bg-slate-100 hover:bg-rose-600 text-slate-700 hover:text-white rounded-xl transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-bold border border-slate-200 hover:border-rose-600 whitespace-nowrap shrink-0"
               title="Keluar dari Akun (Logout)"
             >
               <LogOut className="w-4 h-4" />
-              <span className="hidden sm:inline">Keluar dari Akun</span>
+              <span className="hidden sm:inline">Keluar</span>
             </button>
           </div>
-        </div>
+        </header>
 
-        {/* Horizontal Navigation Bar for Desktop */}
-        <div className="hidden lg:block bg-emerald-950/60 border-t border-emerald-800/60">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <nav className="flex space-x-1 overflow-x-auto py-1.5 scrollbar-none">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = effectiveMenu === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => setCurrentMenu(item.id)}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                      isActive
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'text-emerald-200/90 hover:text-white hover:bg-emerald-800/50'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
-        </div>
-
-        {/* Mobile Navigation Drawer */}
-        {isMobileMenuOpen && (
-          <div className="lg:hidden bg-emerald-950 border-t border-emerald-800 px-4 py-3 space-y-1 animate-in slide-in-from-top-2">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = effectiveMenu === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setCurrentMenu(item.id);
-                    setIsMobileMenuOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
-                    isActive
-                      ? 'bg-emerald-600 text-white'
-                      : 'text-emerald-200 hover:text-white hover:bg-emerald-800/50'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <div>
-                    <div>{item.label}</div>
-                    <div className="text-[10px] text-emerald-300/70 font-normal">
-                      {item.desc}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </header>
-
-      {/* Main Content View Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 print:p-0 print:m-0 print:max-w-none print:w-full print:bg-white">
+        {/* Main Content View Container */}
+        <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 print:p-0 print:m-0 print:max-w-none print:w-full print:bg-white">
         {effectiveMenu === 'input-nilai' && (
           <InputNilaiView
             santriList={santriList}
@@ -1144,17 +1219,18 @@ export default function App() {
         )}
       </main>
 
-      {/* Footer (Hidden in print) */}
-      <footer className="no-print bg-white border-t border-slate-200 py-4 px-6 text-center text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>
-            © {new Date().getFullYear()} <strong>{settings.namaPesantren}</strong> • Sistem Raport Santri Terpadu
-          </span>
-          <span className="text-[11px] text-slate-400">
-            Terhubung ke Google Spreadsheet Database • Versi 2.5
-          </span>
-        </div>
-      </footer>
+        {/* Footer (Hidden in print) */}
+        <footer className="no-print bg-white border-t border-slate-200 py-4 px-6 text-center text-xs text-slate-500">
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+            <span>
+              © {new Date().getFullYear()} <strong>{settings.namaPesantren}</strong> • Sistem Raport Santri Terpadu
+            </span>
+            <span className="text-[11px] text-slate-400">
+              Terhubung ke Google Spreadsheet Database • Versi 2.5
+            </span>
+          </div>
+        </footer>
+      </div>
     </div>
   );
 }

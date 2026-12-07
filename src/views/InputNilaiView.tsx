@@ -622,60 +622,44 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
             </div>
           ) : (
             <>
-              {/* Quick Student Name Selector Strip (Sesuai Nama Santri) */}
-              <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-xs space-y-2.5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                  <span className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
-                    <Users className={`w-3.5 h-3.5 ${isGuru ? 'text-blue-600' : 'text-emerald-600'}`} />
+              {/* Student Dropdown Selector Card */}
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <label
+                  htmlFor="select-nama-santri"
+                  className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2 shrink-0"
+                >
+                  <Users className={`w-4 h-4 ${isGuru ? 'text-blue-600' : 'text-emerald-600'}`} />
+                  <span>
                     Pilih Nama Santri ({displayedSantriList.length} Santri di {selectedClass}):
                   </span>
-                  <span className="text-[11px] text-slate-500 font-medium">
-                    * Klik nama santri di bawah untuk membuka lembar input nilainya
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1.5 max-h-44 overflow-y-auto p-1">
-                  {displayedSantriList.map((s, idx) => {
-                    const isSelected = s.id === selectedSantriId;
-                    const sNilai = nilaiMap[s.id];
-                    const isGraded =
-                      activeSubjects.length > 0 &&
-                      activeSubjects.every((m) => {
-                        const score = sNilai?.akademik?.[m.id];
-                        return (score?.tulis?.skor || 0) > 0 || (score?.lisan?.skor || 0) > 0;
-                      });
+                </label>
 
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => handleSelectSantri(s.id)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
-                          isSelected
-                            ? isGuru
-                              ? 'bg-blue-700 text-white border-blue-800 shadow-xs ring-2 ring-blue-300'
-                              : 'bg-emerald-700 text-white border-emerald-800 shadow-xs ring-2 ring-emerald-300'
-                            : isGraded
-                            ? 'bg-emerald-50 text-emerald-900 border-emerald-200 hover:bg-emerald-100'
-                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                        }`}
-                        title={`Pilih ${s.namaLengkap} (NIS: ${s.nis || '-'})`}
-                      >
-                        <span className="text-[10px] font-black opacity-70">
-                          {s.nomorUrutAbsen || idx + 1}.
-                        </span>
-                        <span>{s.namaLengkap}</span>
-                        {isGraded && (
-                          <span
-                            className={`text-[9px] px-1 rounded-full font-black ${
-                              isSelected ? 'bg-white/20 text-white' : 'bg-emerald-200 text-emerald-800'
-                            }`}
-                          >
-                            ✓
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
+                <div className="flex-1 sm:max-w-md">
+                  <select
+                    id="select-nama-santri"
+                    value={selectedSantriId}
+                    onChange={(e) => handleSelectSantri(e.target.value)}
+                    className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 cursor-pointer ${
+                      isGuru ? 'focus:ring-blue-600' : 'focus:ring-emerald-600'
+                    }`}
+                  >
+                    {displayedSantriList.map((s, idx) => {
+                      const sNilai = nilaiMap[s.id];
+                      const isGraded =
+                        activeSubjects.length > 0 &&
+                        activeSubjects.every((m) => {
+                          const score = sNilai?.akademik?.[m.id];
+                          return (score?.tulis?.skor || 0) > 0 || (score?.lisan?.skor || 0) > 0;
+                        });
+
+                      return (
+                        <option key={s.id} value={s.id}>
+                          {s.nomorUrutAbsen ? `${s.nomorUrutAbsen}. ` : `${idx + 1}. `}
+                          {s.namaLengkap} ({s.nis || 'No NIS'}){isGraded ? ' — ✓ Sudah Dinilai' : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
                 </div>
               </div>
 
@@ -713,22 +697,6 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  {/* Student Dropdown Selector */}
-                  <select
-                    value={selectedSantriId}
-                    onChange={(e) => handleSelectSantri(e.target.value)}
-                    className={`px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:ring-2 ${
-                      isGuru ? 'focus:ring-blue-600' : 'focus:ring-emerald-600'
-                    }`}
-                  >
-                    {displayedSantriList.map((s, idx) => (
-                      <option key={s.id} value={s.id}>
-                        {s.nomorUrutAbsen ? `${s.nomorUrutAbsen}. ` : `${idx + 1}. `}
-                        {s.namaLengkap} ({s.nis || 'No NIS'})
-                      </option>
-                    ))}
-                  </select>
-
                   {/* Prev / Next Santri */}
                   <div className="flex items-center gap-1">
                     <button
