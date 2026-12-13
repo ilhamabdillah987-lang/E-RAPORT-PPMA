@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Santri, RaportSettings, MataPelajaran, NilaiSantri } from '../types';
 import { KELAS_OPTIONS } from '../data/defaultData';
 import { calculateSantriRerata } from '../utils/helpers';
@@ -24,6 +24,14 @@ export const KenaikanKelulusanView: React.FC<KenaikanKelulusanViewProps> = ({
   const [targetKelas, setTargetKelas] = useState<string>('8 MTS PUTRA');
   const [tanggalAksi, setTanggalAksi] = useState<string>(settings.tanggalKenaikanKelulusan || settings.tanggalKenaikan || '25 Juni 2026');
   const [successMsg, setSuccessMsg] = useState<string>('');
+
+  useEffect(() => {
+    const validIds = new Set(santriList.map((s) => s.id));
+    setSelectedIds((prev) => {
+      const filtered = prev.filter((id) => validIds.has(id));
+      return filtered.length > 0 ? filtered : santriList.map((s) => s.id);
+    });
+  }, [santriList]);
 
   const toggleSelectAll = () => {
     if (selectedIds.length === santriList.length) {

@@ -57,6 +57,11 @@ export interface Santri {
   kelasSaatIni: string; // e.g. '7 MTS PUTRA'
   statusSantri: 'Aktif' | 'Lulus' | 'Tidak Naik' | 'Pindah';
   fotoUrl?: string;
+
+  // Kepemilikan / Wali Kelas Pengupload (isolasi data antar wali kelas)
+  waliKelasId?: string;
+  waliKelasUsername?: string;
+  uploadedBy?: string;
 }
 
 export interface MataPelajaran {

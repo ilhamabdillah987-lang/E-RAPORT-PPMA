@@ -1,12 +1,16 @@
 import React, { useState, useMemo } from 'react';
 import * as XLSX from 'xlsx';
-import { Santri, MataPelajaran, NilaiSantri, RaportSettings } from '../types';
+import { Santri, MataPelajaran, NilaiSantri, RaportSettings, AppUser } from '../types';
 import {
   exportSantriTemplate,
   exportNilaiTemplate,
   exportAllDataCustomXLSX,
 } from '../utils/excelTemplates';
 import { KELAS_OPTIONS } from '../data/defaultData';
+import {
+  getUserAssignedClass,
+  normalizeOwnerUsername,
+} from '../utils/santriOwnership';
 import {
   Download,
   Upload,
@@ -17,6 +21,7 @@ import {
   GraduationCap,
   Users,
   School,
+  ShieldCheck,
 } from 'lucide-react';
 
 interface ImportExportViewProps {
@@ -24,7 +29,8 @@ interface ImportExportViewProps {
   mapelList: MataPelajaran[];
   nilaiMap: Record<string, NilaiSantri>;
   settings: RaportSettings;
-  onImportSantri: (newSantri: Santri[]) => void;
+  currentUser?: AppUser;
+  onImportSantri: (newSantri: Santri[], mode?: 'replace' | 'append') => void;
   onImportNilai: (newNilaiMap: Record<string, NilaiSantri>) => void;
 }
 
@@ -33,9 +39,17 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
   mapelList,
   nilaiMap,
   settings,
+  currentUser,
   onImportSantri,
   onImportNilai,
 }) => {
+  const isWaliKelas = currentUser?.role === 'walikelas';
+  const waliClass = getUserAssignedClass(currentUser, settings.namaKelas);
+  const isMultiGradeWali = waliClass.includes(',') || waliClass.toLowerCase().includes('semua');
+  const [uploadMode, setUploadMode] = useState<'replace' | 'append'>('replace');
+  const [assignAllToWaliClass, setAssignAllToWaliClass] = useState<boolean>(
+    isWaliKelas && !isMultiGradeWali
+  );
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -87,6 +101,9 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
 
   // Selected class for downloading specific template
   const [selectedClass, setSelectedClass] = useState<string>(() => {
+    if (isWaliKelas && waliClass) {
+      return waliClass;
+    }
     const firstWithSantri = santriList.find((s) => (s.kelasSaatIni || '').trim());
     return firstWithSantri?.kelasSaatIni || settings.namaKelas || '7 MTS PUTRA';
   });
@@ -177,8 +194,21 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
             ? 'Perempuan'
             : 'Laki-laki';
 
+          const ownerUsername = normalizeOwnerUsername(currentUser);
+          const fallbackClass = waliClass || settings.namaKelas;
+          const rowKelasRaw = String(r['Kelas Saat Ini'] || '').trim();
+          const finalKelasSaatIni =
+            isWaliKelas && assignAllToWaliClass && waliClass
+              ? waliClass
+              : rowKelasRaw || fallbackClass;
+          const finalDiterimaKelas = String(
+            r['Di Pesantren Diterima di Kelas'] ||
+              r['Diterima Di Kelas'] ||
+              finalKelasSaatIni
+          ).trim();
+
           importedSantri.push({
-            id: 'santri-' + (Date.now() + i),
+            id: `santri-${ownerUsername || 'user'}-${Date.now()}-${i}`,
             nomorUrutAbsen: noUrut,
             namaLengkap: rawName,
             nis: nis,
@@ -192,7 +222,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
             alamatSantri: String(r['Alamat Peserta Didik'] || r['Alamat Santri'] || r['Alamat'] || '-'),
             teleponRumah: String(r['Nomor Telepon Rumah'] || r['Telepon Rumah'] || r['No Telp'] || '-'),
             sekolahAsal: String(r['Sekolah Asal'] || '-'),
-            diterimaKelas: String(r['Di Pesantren Diterima di Kelas'] || r['Diterima Di Kelas'] || settings.namaKelas),
+            diterimaKelas: finalDiterimaKelas,
             diterimaTanggal: String(r['Di Pesantren Diterima Pada Tanggal'] || r['Diterima Pada Tanggal'] || '15 Juli 2025'),
             namaAyah: String(r['Nama Ayah'] || '-'),
             namaIbu: String(r['Nama Ibu'] || '-'),
@@ -204,8 +234,15 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
             alamatWali: String(r['Alamat Wali'] || '-'),
             teleponWali: String(r['Nomor Telepon Wali'] || r['Telepon Wali'] || '-'),
             pekerjaanWali: String(r['Pekerjaan Wali'] || '-'),
-            kelasSaatIni: String(r['Kelas Saat Ini'] || settings.namaKelas),
+            kelasSaatIni: finalKelasSaatIni,
             statusSantri: 'Aktif',
+            ...(isWaliKelas && currentUser
+              ? {
+                  waliKelasId: currentUser.id,
+                  waliKelasUsername: ownerUsername,
+                  uploadedBy: ownerUsername,
+                }
+              : {}),
           });
         });
 
@@ -218,10 +255,12 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
           return;
         }
 
-        onImportSantri(importedSantri);
+        onImportSantri(importedSantri, uploadMode);
         setStatusMsg({
           type: 'success',
-          text: `Berhasil mengimpor ${importedSantri.length} data identitas santri!`,
+          text: isWaliKelas
+            ? `Berhasil mengimpor ${importedSantri.length} data santri khusus untuk Wali Kelas ${currentUser?.namaLengkap || currentUser?.username} (${waliClass}). Data wali kelas lain tetap aman & terpisah.`
+            : `Berhasil mengimpor ${importedSantri.length} data identitas santri!`,
         });
       } catch (err: any) {
         setStatusMsg({
@@ -233,6 +272,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
       }
     };
     reader.readAsBinaryString(file);
+    e.target.value = '';
   };
 
   // Handle Excel Import for Nilai (supports both 2-tier header Screenshot 92 & 1-tier header)
@@ -484,6 +524,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
       }
     };
     reader.readAsBinaryString(file);
+    e.target.value = '';
   };
 
   return (
@@ -646,6 +687,55 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
           </div>
 
           <div className="space-y-3 pt-4 border-t border-slate-100">
+            {isWaliKelas && (
+              <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-2 text-[11px] text-emerald-950">
+                <div className="flex items-start gap-2 font-bold text-emerald-900">
+                  <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                  <span>
+                    Data Santri Terpisah per Wali Kelas:{' '}
+                    <span className="underline">
+                      {currentUser?.namaLengkap || currentUser?.username} ({waliClass})
+                    </span>
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setUploadMode('replace')}
+                    className={`px-2.5 py-1 rounded-lg font-bold border cursor-pointer transition-colors ${
+                      uploadMode === 'replace'
+                        ? 'bg-emerald-700 text-white border-emerald-700'
+                        : 'bg-white text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    Ganti Data Santri Saya
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setUploadMode('append')}
+                    className={`px-2.5 py-1 rounded-lg font-bold border cursor-pointer transition-colors ${
+                      uploadMode === 'append'
+                        ? 'bg-emerald-700 text-white border-emerald-700'
+                        : 'bg-white text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    Tambahkan ke Daftar Saya
+                  </button>
+                </div>
+                {!isMultiGradeWali && waliClass && (
+                  <label className="flex items-center gap-2 cursor-pointer font-semibold text-emerald-900 pt-0.5">
+                    <input
+                      type="checkbox"
+                      checked={assignAllToWaliClass}
+                      onChange={(e) => setAssignAllToWaliClass(e.target.checked)}
+                      className="rounded border-emerald-400 text-emerald-700"
+                    />
+                    <span>Otomatis masukkan ke kelas saya ({waliClass})</span>
+                  </label>
+                )}
+              </div>
+            )}
+
             <button
               type="button"
               onClick={() => exportSantriTemplate(filteredSantriList, selectedClass)}
@@ -657,7 +747,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
 
             <label className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer transition-all border border-slate-200">
               <Upload className="w-4 h-4" />
-              Upload File Data Santri
+              {isProcessing ? 'Memproses File...' : 'Upload File Data Santri'}
               <input
                 type="file"
                 accept=".xlsx,.xls,.csv"

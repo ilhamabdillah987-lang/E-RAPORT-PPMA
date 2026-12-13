@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { Santri, RaportSettings } from '../types';
+import { Santri, RaportSettings, AppUser } from '../types';
 import { KELAS_OPTIONS } from '../data/defaultData';
+import { getUserAssignedClass, stampSantriWithOwner } from '../utils/santriOwnership';
 import { Plus, Search, Edit2, Trash2, UserCheck, X, Image as ImageIcon, Send, Database, CheckCircle2, Cloud } from 'lucide-react';
 import { getGasWebAppUrl, isGasAutoSyncEnabled } from '../services/googleSheetsGasService';
 
 interface IdentitasSantriViewProps {
   santriList: Santri[];
   settings: RaportSettings;
+  currentUser?: AppUser;
   onSaveSantri: (santri: Santri) => void;
   onDeleteSantri: (id: string) => void;
   onNavigateMenu?: (menu: any) => void;
@@ -15,10 +17,12 @@ interface IdentitasSantriViewProps {
 export const IdentitasSantriView: React.FC<IdentitasSantriViewProps> = ({
   santriList,
   settings,
+  currentUser,
   onSaveSantri,
   onDeleteSantri,
   onNavigateMenu,
 }) => {
+  const waliClass = getUserAssignedClass(currentUser, settings.namaKelas);
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSantri, setEditingSantri] = useState<Santri | null>(null);
@@ -41,7 +45,7 @@ export const IdentitasSantriView: React.FC<IdentitasSantriViewProps> = ({
     alamatSantri: '',
     teleponRumah: '',
     sekolahAsal: '',
-    diterimaKelas: settings.namaKelas,
+    diterimaKelas: waliClass,
     diterimaTanggal: '15 Juli 2025',
     namaAyah: '',
     namaIbu: '',
@@ -53,7 +57,7 @@ export const IdentitasSantriView: React.FC<IdentitasSantriViewProps> = ({
     alamatWali: '-',
     teleponWali: '-',
     pekerjaanWali: '-',
-    kelasSaatIni: settings.namaKelas,
+    kelasSaatIni: waliClass,
     statusSantri: 'Aktif',
     fotoUrl: '',
   };
@@ -62,12 +66,13 @@ export const IdentitasSantriView: React.FC<IdentitasSantriViewProps> = ({
 
   const handleOpenAdd = () => {
     setEditingSantri(null);
+    const ownerTag = (currentUser?.username || 'user').trim().toLowerCase();
     setFormData({
       ...emptySantri,
-      id: 'santri-' + Date.now(),
+      id: `santri-${ownerTag}-${Date.now()}`,
       nomorUrutAbsen: santriList.length + 1,
-      diterimaKelas: settings.namaKelas,
-      kelasSaatIni: settings.namaKelas,
+      diterimaKelas: waliClass,
+      kelasSaatIni: waliClass,
     });
     setIsModalOpen(true);
   };
@@ -80,7 +85,7 @@ export const IdentitasSantriView: React.FC<IdentitasSantriViewProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSaveSantri(formData);
+    onSaveSantri(stampSantriWithOwner(formData, currentUser, waliClass));
     setIsModalOpen(false);
 
     setToastMessage(`Data santri "${formData.namaLengkap}" berhasil disimpan & disinkronkan ke Google Sheet!`);
@@ -143,7 +148,7 @@ export const IdentitasSantriView: React.FC<IdentitasSantriViewProps> = ({
             )}
           </div>
           <p className="text-xs text-slate-500 font-medium">
-            Total {santriList.length} Santri terdaftar di {settings.namaKelas}
+            Total {santriList.length} Santri terdaftar di {waliClass}
           </p>
         </div>
 

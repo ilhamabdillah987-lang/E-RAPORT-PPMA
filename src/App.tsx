@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Santri,
   MataPelajaran,
@@ -49,8 +49,18 @@ import {
   syncMapelToFirestore,
   syncUsersToFirestore,
   migrateInitialDataToFirestore,
+  syncWaliSettingsToFirestore,
+  subscribeToWaliSettings,
 } from './services/firestoreSync';
 import { saveAccountToFirestoreRegistry } from './services/accountAuthService';
+import {
+  filterSantriForUser,
+  mergeImportedSantriForUser,
+  stampSantriWithOwner,
+  doesSantriBelongToWaliKelas,
+  getUserAssignedClass,
+  normalizeOwnerUsername,
+} from './utils/santriOwnership';
 
 import {
   PenTool,
@@ -244,6 +254,43 @@ export default function App() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
+  const currentUserRef = useRef<AppUser | null>(currentUser);
+  useEffect(() => {
+    currentUserRef.current = currentUser;
+  }, [currentUser]);
+
+  // Scoped santri list: Admin & Guru see all santri; Wali Kelas sees ONLY their own uploaded/assigned santri
+  const scopedSantriList = useMemo(
+    () => filterSantriForUser(santriList, currentUser),
+    [santriList, currentUser]
+  );
+
+  // Helper to apply global school settings without overwriting a Wali Kelas's own class/name/NIP
+  const mergeGlobalSettingsRespectingWali = (
+    prevSettings: RaportSettings,
+    incomingGlobal: Partial<RaportSettings>,
+    activeUser?: AppUser | null
+  ): RaportSettings => {
+    if (activeUser?.role === 'walikelas') {
+      return {
+        ...prevSettings,
+        namaYayasan: incomingGlobal.namaYayasan ?? prevSettings.namaYayasan,
+        namaPesantren: incomingGlobal.namaPesantren ?? prevSettings.namaPesantren,
+        alamatPesantren: incomingGlobal.alamatPesantren ?? prevSettings.alamatPesantren,
+        logoUrl: incomingGlobal.logoUrl ?? prevSettings.logoUrl,
+        namaKepalaKepesantrenan:
+          incomingGlobal.namaKepalaKepesantrenan ?? prevSettings.namaKepalaKepesantrenan,
+        semester: incomingGlobal.semester ?? prevSettings.semester,
+        tahunPelajaran: incomingGlobal.tahunPelajaran ?? prevSettings.tahunPelajaran,
+        kotaCetak: incomingGlobal.kotaCetak ?? prevSettings.kotaCetak,
+        tanggalCetak: incomingGlobal.tanggalCetak ?? prevSettings.tanggalCetak,
+        tanggalKenaikanKelulusan:
+          incomingGlobal.tanggalKenaikanKelulusan ?? prevSettings.tanggalKenaikanKelulusan,
+      };
+    }
+    return { ...prevSettings, ...incomingGlobal };
+  };
+
   // Initial cleanup of old sample data from localStorage
   useEffect(() => {
     try {
@@ -365,8 +412,12 @@ export default function App() {
             localStorage.setItem('alhikmah_users', JSON.stringify(data.users));
           }
           if (data.settings && typeof data.settings === 'object') {
-            setSettings((prev) => ({ ...prev, ...data.settings }));
-            localStorage.setItem('alhikmah_settings', JSON.stringify(data.settings));
+            setSettings((prev) =>
+              mergeGlobalSettingsRespectingWali(prev, data.settings, currentUserRef.current)
+            );
+            try {
+              localStorage.setItem('alhikmah_settings', JSON.stringify(data.settings));
+            } catch (e) {}
           }
           if (Array.isArray(data.santriList) && data.santriList.length > 0) {
             setSantriList(data.santriList);
@@ -417,7 +468,9 @@ export default function App() {
       },
       onSettingsUpdate: (items) => {
         if (items && typeof items === 'object') {
-          setSettings((prev) => ({ ...prev, ...items }));
+          setSettings((prev) =>
+            mergeGlobalSettingsRespectingWali(prev, items, currentUserRef.current)
+          );
           try {
             localStorage.setItem('alhikmah_settings', JSON.stringify(items));
           } catch (e) {}
@@ -443,6 +496,41 @@ export default function App() {
 
     return () => unsubFirestore();
   }, []);
+
+  // 2b. Per-Wali-Kelas isolated settings listener & local restoration
+  useEffect(() => {
+    if (!currentUser || currentUser.role !== 'walikelas') return;
+    const waliKey = normalizeOwnerUsername(currentUser) || currentUser.id;
+    if (!waliKey) return;
+
+    try {
+      const savedWali = localStorage.getItem(`alhikmah_settings_wali_${waliKey}`);
+      if (savedWali && savedWali !== 'undefined' && savedWali !== 'null') {
+        const parsed = JSON.parse(savedWali);
+        if (parsed && typeof parsed === 'object') {
+          setSettings((prev) => ({ ...prev, ...parsed }));
+        }
+      } else {
+        setSettings((prev) => ({
+          ...prev,
+          namaWaliKelas: currentUser.namaLengkap || currentUser.fullName || prev.namaWaliKelas,
+          nipWaliKelas: currentUser.nip || prev.nipWaliKelas,
+          namaKelas: getUserAssignedClass(currentUser, prev.namaKelas),
+        }));
+      }
+    } catch (e) {}
+
+    const unsubWaliSettings = subscribeToWaliSettings(waliKey, (waliSettings) => {
+      if (waliSettings && typeof waliSettings === 'object') {
+        setSettings((prev) => ({ ...prev, ...waliSettings }));
+        try {
+          localStorage.setItem(`alhikmah_settings_wali_${waliKey}`, JSON.stringify(waliSettings));
+        } catch (e) {}
+      }
+    });
+
+    return () => unsubWaliSettings();
+  }, [currentUser?.id, currentUser?.username, currentUser?.role]);
 
   // 3. Auto migration: migrate local data into Cloud Firestore if Firestore is fresh
   useEffect(() => {
@@ -474,8 +562,15 @@ export default function App() {
   }, [users]);
 
   useEffect(() => {
-    localStorage.setItem('alhikmah_settings', JSON.stringify(settings));
-  }, [settings]);
+    if (currentUser?.role === 'walikelas') {
+      const waliKey = normalizeOwnerUsername(currentUser) || currentUser.id;
+      if (waliKey) {
+        localStorage.setItem(`alhikmah_settings_wali_${waliKey}`, JSON.stringify(settings));
+      }
+    } else {
+      localStorage.setItem('alhikmah_settings', JSON.stringify(settings));
+    }
+  }, [settings, currentUser]);
 
   useEffect(() => {
     localStorage.setItem('alhikmah_santri', JSON.stringify(santriList));
@@ -497,11 +592,31 @@ export default function App() {
     } else {
       setCurrentMenu('input-nilai');
       if (user.role === 'walikelas') {
+        const waliKey = normalizeOwnerUsername(user) || user.id;
+        let restored: Partial<RaportSettings> | null = null;
+        try {
+          const savedWali = waliKey
+            ? localStorage.getItem(`alhikmah_settings_wali_${waliKey}`)
+            : null;
+          if (savedWali) {
+            restored = JSON.parse(savedWali);
+          }
+        } catch (e) {}
+
         setSettings((prev) => ({
           ...prev,
-          namaWaliKelas: user.namaLengkap || user.fullName || prev.namaWaliKelas,
-          nipWaliKelas: user.nip || prev.nipWaliKelas,
-          namaKelas: user.kelasAkses || user.assignedClass || prev.namaKelas,
+          ...(restored || {}),
+          namaWaliKelas:
+            restored?.namaWaliKelas ||
+            user.namaLengkap ||
+            user.fullName ||
+            prev.namaWaliKelas,
+          nipWaliKelas: restored?.nipWaliKelas ?? user.nip ?? prev.nipWaliKelas,
+          namaKelas:
+            restored?.namaKelas ||
+            user.kelasAkses ||
+            user.assignedClass ||
+            prev.namaKelas,
         }));
       }
     }
@@ -514,16 +629,18 @@ export default function App() {
       if (res.ok) {
         const data = await res.json();
         if (data) {
-          if (Array.isArray(data.santriList)) {
+          if (Array.isArray(data.santriList) && data.santriList.length > 0) {
             setSantriList(data.santriList);
             localStorage.setItem('alhikmah_santri', JSON.stringify(data.santriList));
           }
-          if (data.nilaiMap && typeof data.nilaiMap === 'object') {
+          if (data.nilaiMap && typeof data.nilaiMap === 'object' && Object.keys(data.nilaiMap).length > 0) {
             setNilaiMap(data.nilaiMap);
             localStorage.setItem('alhikmah_nilai_map', JSON.stringify(data.nilaiMap));
           }
           if (data.settings && typeof data.settings === 'object') {
-            setSettings((prev) => ({ ...prev, ...data.settings }));
+            setSettings((prev) =>
+              mergeGlobalSettingsRespectingWali(prev, data.settings, currentUserRef.current)
+            );
           }
         }
       }
@@ -541,6 +658,12 @@ export default function App() {
     setCurrentUser(null);
     sessionStorage.removeItem('alhikmah_session_user');
     localStorage.removeItem('alhikmah_current_user');
+    try {
+      const savedGlobal = localStorage.getItem('alhikmah_settings');
+      if (savedGlobal) {
+        setSettings({ ...DEFAULT_RAPORT_SETTINGS, ...JSON.parse(savedGlobal) });
+      }
+    } catch (e) {}
   };
 
   const handleSaveNilai = (newNilai: NilaiSantri) => {
@@ -560,14 +683,15 @@ export default function App() {
   };
 
   const handleSaveSantri = (santri: Santri) => {
+    const stampedSantri = stampSantriWithOwner(santri, currentUser, settings.namaKelas);
     setSantriList((prev) => {
-      const idx = prev.findIndex((s) => s.id === santri.id);
+      const idx = prev.findIndex((s) => s.id === stampedSantri.id);
       let updated: Santri[];
       if (idx >= 0) {
         updated = [...prev];
-        updated[idx] = santri;
+        updated[idx] = stampedSantri;
       } else {
-        updated = [...prev, santri];
+        updated = [...prev, stampedSantri];
       }
       syncSantriToFirestore(updated, currentUser?.email || currentUser?.username).catch(() => {});
       fetch('/api/santri', {
@@ -578,7 +702,7 @@ export default function App() {
 
       // Auto-sync to Google Apps Script Web App database
       if (isGasAutoSyncEnabled()) {
-        saveSingleSantriToGas(santri).catch((err) => {
+        saveSingleSantriToGas(stampedSantri).catch((err) => {
           console.warn('Google Sheet auto-sync notification:', err);
         });
       }
@@ -589,7 +713,13 @@ export default function App() {
 
   const handleDeleteSantri = (id: string) => {
     setSantriList((prev) => {
-      const updated = prev.filter((s) => s.id !== id);
+      const updated = prev.filter((s) => {
+        if (s.id !== id) return true;
+        if (currentUser?.role === 'walikelas') {
+          return !doesSantriBelongToWaliKelas(s, currentUser);
+        }
+        return false;
+      });
       syncSantriToFirestore(updated, currentUser?.email || currentUser?.username).catch(() => {});
       fetch('/api/santri', {
         method: 'POST',
@@ -605,33 +735,46 @@ export default function App() {
     });
   };
 
-  const handleImportSantri = (imported: Santri[]) => {
-    setSantriList(imported);
-    syncSantriToFirestore(imported, currentUser?.email || currentUser?.username).catch(() => {});
-    fetch('/api/santri', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(imported),
-    }).catch(() => {});
+  const handleImportSantri = (imported: Santri[], mode: 'replace' | 'append' = 'replace') => {
+    setSantriList((prev) => {
+      const merged = mergeImportedSantriForUser(
+        prev,
+        imported,
+        currentUser,
+        mode,
+        settings.namaKelas
+      );
+      syncSantriToFirestore(merged, currentUser?.email || currentUser?.username).catch(() => {});
+      fetch('/api/santri', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(merged),
+      }).catch(() => {});
 
-    if (isGasAutoSyncEnabled()) {
-      syncSantriToGas(imported).catch(() => {});
-    }
+      if (isGasAutoSyncEnabled()) {
+        syncSantriToGas(merged).catch(() => {});
+      }
+      return merged;
+    });
   };
 
   const handleImportNilai = (importedMap: Record<string, NilaiSantri>) => {
-    setNilaiMap(importedMap);
-    syncNilaiToFirestore(importedMap, currentUser?.email || currentUser?.username).catch(() => {});
-    fetch('/api/nilai', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(importedMap),
-    }).catch(() => {});
+    setNilaiMap((prev) => {
+      const merged = { ...prev, ...importedMap };
+      syncNilaiToFirestore(merged, currentUser?.email || currentUser?.username).catch(() => {});
+      fetch('/api/nilai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(merged),
+      }).catch(() => {});
+      return merged;
+    });
   };
 
   const handleUpdateLogo = (logoUrl: string) => {
     setSettings((prev) => {
       const next = { ...prev, logoUrl };
+      syncSettingsToFirestore(next, currentUser?.email || currentUser?.username).catch(() => {});
       fetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -641,24 +784,66 @@ export default function App() {
     });
   };
 
-  const handleBatchUpdateSantri = (updated: Santri[]) => {
-    setSantriList(updated);
-    syncSantriToFirestore(updated, currentUser?.email || currentUser?.username).catch(() => {});
-    fetch('/api/santri', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(updated),
-    }).catch(() => {});
+  const handleBatchUpdateSantri = (updatedSubset: Santri[]) => {
+    setSantriList((prev) => {
+      const updatedById = new Map(updatedSubset.map((u) => [u.id, u]));
+      const merged = prev.map((s) => updatedById.get(s.id) || s);
+      syncSantriToFirestore(merged, currentUser?.email || currentUser?.username).catch(() => {});
+      fetch('/api/santri', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(merged),
+      }).catch(() => {});
+      return merged;
+    });
   };
 
   const handleSaveSettings = (newSettings: RaportSettings) => {
     setSettings(newSettings);
-    syncSettingsToFirestore(newSettings, currentUser?.email || currentUser?.username).catch(() => {});
-    fetch('/api/settings', {
+    if (currentUser?.role === 'walikelas') {
+      const waliKey = normalizeOwnerUsername(currentUser) || currentUser.id;
+      if (waliKey) {
+        try {
+          localStorage.setItem(`alhikmah_settings_wali_${waliKey}`, JSON.stringify(newSettings));
+        } catch (e) {}
+        syncWaliSettingsToFirestore(waliKey, newSettings).catch(() => {});
+      }
+    } else {
+      syncSettingsToFirestore(newSettings, currentUser?.email || currentUser?.username).catch(
+        () => {}
+      );
+      fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newSettings),
+      }).catch(() => {});
+    }
+  };
+
+  const handlePushSantriToGuru = async (targetClass: string) => {
+    const pushPayload = {
+      santriList,
+      namaKelas: targetClass,
+      pushedBy: currentUser?.namaLengkap || currentUser?.fullName || 'Wali Kelas',
+    };
+
+    await fetch('/api/santri/push-to-guru', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newSettings),
+      body: JSON.stringify(pushPayload),
     }).catch(() => {});
+
+    await fetch('/api/santri', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(santriList),
+    }).catch(() => {});
+
+    syncSantriToFirestore(santriList, currentUser?.email || currentUser?.username).catch(() => {});
+
+    if (isGasAutoSyncEnabled()) {
+      syncSantriToGas(santriList).catch(() => {});
+    }
   };
 
   const handleAddUser = (user: AppUser) => {
@@ -747,17 +932,54 @@ export default function App() {
     settings?: RaportSettings;
     users?: AppUser[];
   }) => {
-    if (data.santriList) setSantriList(data.santriList);
+    if (data.santriList) {
+      if (currentUser?.role === 'walikelas') {
+        setSantriList((prev) => {
+          const merged = mergeImportedSantriForUser(
+            prev,
+            data.santriList!,
+            currentUser,
+            'replace',
+            settings.namaKelas
+          );
+          syncSantriToFirestore(merged, currentUser?.email || currentUser?.username).catch(() => {});
+          fetch('/api/santri', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(merged),
+          }).catch(() => {});
+          return merged;
+        });
+      } else {
+        setSantriList(data.santriList);
+        syncSantriToFirestore(data.santriList, currentUser?.email || currentUser?.username).catch(
+          () => {}
+        );
+        fetch('/api/santri', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data.santriList),
+        }).catch(() => {});
+      }
+    }
     if (data.mapelList) setMapelList(data.mapelList);
-    if (data.nilaiMap) setNilaiMap(data.nilaiMap);
-    if (data.settings) setSettings(data.settings);
-    if (data.users) setUsers(data.users);
+    if (data.nilaiMap) {
+      setNilaiMap((prev) => ({ ...prev, ...data.nilaiMap! }));
+    }
+    if (data.settings) {
+      setSettings((prev) => mergeGlobalSettingsRespectingWali(prev, data.settings!, currentUser));
+    }
+    if (data.users && currentUser?.role !== 'walikelas') {
+      setUsers(data.users);
+    }
 
-    fetch('/api/sync-all', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    }).catch(() => {});
+    if (currentUser?.role !== 'walikelas') {
+      fetch('/api/sync-all', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).catch(() => {});
+    }
   };
 
   const handleBatchSaveNilai = (updatedMap: Record<string, NilaiSantri>) => {
@@ -1109,7 +1331,7 @@ export default function App() {
         <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 print:p-0 print:m-0 print:max-w-none print:w-full print:bg-white">
         {effectiveMenu === 'input-nilai' && (
           <InputNilaiView
-            santriList={santriList}
+            santriList={scopedSantriList}
             mapelList={mapelList}
             nilaiMap={nilaiMap}
             settings={settings}
@@ -1122,8 +1344,9 @@ export default function App() {
 
         {effectiveMenu === 'identitas-santri' && (
           <IdentitasSantriView
-            santriList={santriList}
+            santriList={scopedSantriList}
             settings={settings}
+            currentUser={currentUser}
             onSaveSantri={handleSaveSantri}
             onDeleteSantri={handleDeleteSantri}
             onNavigateMenu={(menu) => setCurrentMenu(menu)}
@@ -1132,22 +1355,24 @@ export default function App() {
 
         {effectiveMenu === 'push-santri' && (
           <PushSantriView
-            santriList={santriList}
+            santriList={scopedSantriList}
             settings={settings}
             users={users}
             mapelList={mapelList}
             currentUser={currentUser}
             onRefreshData={handleRefreshData}
+            onExecutePush={handlePushSantriToGuru}
             onNavigateMenu={(menu) => setCurrentMenu(menu)}
           />
         )}
 
         {effectiveMenu === 'import-export' && (
           <ImportExportView
-            santriList={santriList}
+            santriList={scopedSantriList}
             mapelList={mapelList}
             nilaiMap={nilaiMap}
             settings={settings}
+            currentUser={currentUser}
             onImportSantri={handleImportSantri}
             onImportNilai={handleImportNilai}
           />
@@ -1155,7 +1380,7 @@ export default function App() {
 
         {effectiveMenu === 'print-raport' && (
           <PrintRaportView
-            santriList={santriList}
+            santriList={scopedSantriList}
             settings={settings}
             mapelList={mapelList}
             nilaiMap={nilaiMap}
@@ -1168,7 +1393,7 @@ export default function App() {
 
         {effectiveMenu === 'lulus-naik' && (
           <KenaikanKelulusanView
-            santriList={santriList}
+            santriList={scopedSantriList}
             settings={settings}
             mapelList={mapelList}
             nilaiMap={nilaiMap}
@@ -1187,7 +1412,7 @@ export default function App() {
 
         {effectiveMenu === 'google-sheets' && (
           <GoogleSheetSyncView
-            santriList={santriList}
+            santriList={scopedSantriList}
             mapelList={mapelList}
             nilaiMap={nilaiMap}
             settings={settings}
@@ -1211,7 +1436,7 @@ export default function App() {
 
         {effectiveMenu === 'download-raport' && currentUser.role === 'admin' && (
           <DownloadDataRaportView
-            santriList={santriList}
+            santriList={scopedSantriList}
             mapelList={mapelList}
             nilaiMap={nilaiMap}
             settings={settings}

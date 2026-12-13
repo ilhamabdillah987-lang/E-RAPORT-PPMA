@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { RaportSettings, AppUser } from '../types';
 import { KELAS_OPTIONS } from '../data/defaultData';
 import { Save, CheckCircle2, Settings as SettingsIcon, Calendar, User, Building, MapPin, UserCheck, Shield } from 'lucide-react';
@@ -18,6 +18,10 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
 }) => {
   const [formData, setFormData] = useState<RaportSettings>({ ...settings });
   const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    setFormData({ ...settings });
+  }, [settings]);
 
   const walikelasUsers = users.filter((u) => u.role === 'walikelas');
 

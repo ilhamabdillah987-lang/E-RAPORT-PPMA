@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Santri, RaportSettings, MataPelajaran, NilaiSantri, PrintOptions } from '../types';
 import { RaportCover } from '../components/raport/RaportCover';
 import { RaportIdentitas } from '../components/raport/RaportIdentitas';
@@ -24,6 +24,12 @@ export const PrintRaportView: React.FC<PrintRaportViewProps> = ({
   const [selectedTarget, setSelectedTarget] = useState<'single' | 'all'>('single');
   const [selectedSantriId, setSelectedSantriId] = useState<string>(santriList[0]?.id || '');
   const [zoomScale, setZoomScale] = useState<number>(0.85);
+
+  useEffect(() => {
+    if (!santriList.some((s) => s.id === selectedSantriId)) {
+      setSelectedSantriId(santriList[0]?.id || '');
+    }
+  }, [santriList, selectedSantriId]);
 
   const [printOptions, setPrintOptions] = useState<PrintOptions>({
     cover: true,

@@ -202,6 +202,71 @@ export async function syncSettingsToFirestore(
 }
 
 /**
+ * Sanitizes username to a valid Firestore document suffix
+ */
+function buildWaliSettingsDocId(username: string): string {
+  const safe = (username || 'default')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_\-\.]/g, '_');
+  return `settings_wali_${safe}`;
+}
+
+/**
+ * Saves per-Wali-Kelas Settings to Cloud Firestore so each Wali Kelas keeps
+ * their own namaKelas, namaWaliKelas, nipWaliKelas without overwriting others.
+ */
+export async function syncWaliSettingsToFirestore(
+  username: string,
+  settings: RaportSettings
+): Promise<void> {
+  if (!username) return;
+  const docId = buildWaliSettingsDocId(username);
+  const path = `school_data/${docId}`;
+  try {
+    await setDoc(doc(db, 'school_data', docId), {
+      dataType: 'settings',
+      ownerUsername: username.trim().toLowerCase(),
+      items: settings,
+      updatedAt: new Date().toISOString(),
+      updatedBy: username,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+/**
+ * Subscribes to per-Wali-Kelas settings in Cloud Firestore
+ */
+export function subscribeToWaliSettings(
+  username: string,
+  onUpdate: (settings: RaportSettings) => void
+): () => void {
+  if (!username) return () => {};
+  const docId = buildWaliSettingsDocId(username);
+  try {
+    return onSnapshot(
+      doc(db, 'school_data', docId),
+      (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data();
+          if (data.items && typeof data.items === 'object') {
+            onUpdate(data.items);
+          }
+        }
+      },
+      (error) => {
+        console.warn('Firestore wali settings listener error:', error);
+      }
+    );
+  } catch (err) {
+    console.warn('Error subscribing to wali settings:', err);
+    return () => {};
+  }
+}
+
+/**
  * Saves Mapel list to Cloud Firestore
  */
 export async function syncMapelToFirestore(

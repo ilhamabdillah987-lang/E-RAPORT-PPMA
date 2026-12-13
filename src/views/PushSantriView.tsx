@@ -24,6 +24,7 @@ interface PushSantriViewProps {
   mapelList: MataPelajaran[];
   currentUser: AppUser;
   onRefreshData?: () => Promise<void>;
+  onExecutePush?: (targetClass: string) => Promise<void> | void;
   onNavigateMenu?: (menu: any) => void;
 }
 
@@ -34,6 +35,7 @@ export const PushSantriView: React.FC<PushSantriViewProps> = ({
   mapelList,
   currentUser,
   onRefreshData,
+  onExecutePush,
   onNavigateMenu,
 }) => {
   const [isPushing, setIsPushing] = useState(false);
@@ -124,32 +126,33 @@ export const PushSantriView: React.FC<PushSantriViewProps> = ({
     setPushSuccess(false);
 
     try {
-      const pushPayload = {
-        santriList,
-        namaKelas: selectedClass,
-        pushedBy: currentUser.namaLengkap || currentUser.fullName || 'Wali Kelas',
-      };
+      if (onExecutePush) {
+        await onExecutePush(selectedClass);
+      } else {
+        const pushPayload = {
+          santriList,
+          namaKelas: selectedClass,
+          pushedBy: currentUser.namaLengkap || currentUser.fullName || 'Wali Kelas',
+        };
 
-      // 1. Send to dedicated push endpoint
-      const res = await fetch('/api/santri/push-to-guru', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(pushPayload),
-      });
+        await fetch('/api/santri/push-to-guru', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(pushPayload),
+        });
 
-      // 2. Also ensure /api/santri is updated
-      await fetch('/api/santri', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(santriList),
-      }).catch(() => {});
+        await fetch('/api/santri', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(santriList),
+        }).catch(() => {});
 
-      // 3. Trigger Google Apps Script database sync in background
-      if (isGasAutoSyncEnabled()) {
-        syncSantriToGas(santriList).catch(() => {});
+        if (isGasAutoSyncEnabled()) {
+          syncSantriToGas(santriList).catch(() => {});
+        }
       }
 
-      // 4. Update localStorage timestamp
+      // Update localStorage timestamp
       const nowStr = new Date().toLocaleString('id-ID', {
         dateStyle: 'medium',
         timeStyle: 'short',
@@ -157,7 +160,7 @@ export const PushSantriView: React.FC<PushSantriViewProps> = ({
       localStorage.setItem('alhikmah_last_pushed_to_guru', nowStr);
       setLastPushed(nowStr);
 
-      if (onRefreshData) {
+      if (onRefreshData && !onExecutePush) {
         await onRefreshData();
       }
 
@@ -167,13 +170,11 @@ export const PushSantriView: React.FC<PushSantriViewProps> = ({
       );
       setTimeout(() => setToastMessage(''), 5000);
     } catch (err: any) {
-      // Offline fallback: save in localStorage
       const nowStr = new Date().toLocaleString('id-ID', {
         dateStyle: 'medium',
         timeStyle: 'short',
       });
       localStorage.setItem('alhikmah_last_pushed_to_guru', nowStr);
-      localStorage.setItem('alhikmah_santri', JSON.stringify(santriList));
       setLastPushed(nowStr);
       setPushSuccess(true);
       setToastMessage(`✓ Data santri tersimpan dan siap diakses oleh akun Guru.`);
