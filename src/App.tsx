@@ -84,6 +84,41 @@ import {
   PanelLeftOpen,
 } from 'lucide-react';
 
+function normalizeMapelList(items: MataPelajaran[]): { list: MataPelajaran[]; changed: boolean } {
+  let changed = false;
+  const list = items.map((m) => {
+    if (m && (m.id === 'en-3' || m.nama.trim().toLowerCase() === 'speaking')) {
+      if (m.nama !== 'Six Step/ Speaking') {
+        changed = true;
+        return { ...m, nama: 'Six Step/ Speaking' };
+      }
+    }
+    return m;
+  });
+  return { list, changed };
+}
+
+function normalizeUsersMapel(items: AppUser[]): { list: AppUser[]; changed: boolean } {
+  let changed = false;
+  const list = items.map((u) => {
+    if (!u || !Array.isArray(u.mapelAkses)) return u;
+    let userChanged = false;
+    const nextAkses = u.mapelAkses.map((name) => {
+      if (typeof name === 'string' && name.trim().toLowerCase() === 'speaking') {
+        userChanged = true;
+        return 'Six Step/ Speaking';
+      }
+      return name;
+    });
+    if (userChanged) {
+      changed = true;
+      return { ...u, mapelAkses: nextAkses };
+    }
+    return u;
+  });
+  return { list, changed };
+}
+
 export default function App() {
   // Persistence state
   const [currentUser, setCurrentUser] = useState<AppUser | null>(() => {
@@ -132,6 +167,16 @@ export default function App() {
               updated = {
                 ...updated,
                 kelasAkses: updated.kelasAkses.replace(/\bMA\b/gi, 'SMA'),
+              };
+            }
+            if (Array.isArray(updated.mapelAkses)) {
+              updated = {
+                ...updated,
+                mapelAkses: updated.mapelAkses.map((name: string) =>
+                  typeof name === 'string' && name.trim().toLowerCase() === 'speaking'
+                    ? 'Six Step/ Speaking'
+                    : name
+                ),
               };
             }
             return updated;
@@ -212,7 +257,7 @@ export default function App() {
       if (saved && saved !== 'undefined' && saved !== 'null') {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
+          return normalizeMapelList(parsed).list;
         }
       }
     } catch (e) {}
@@ -389,7 +434,7 @@ export default function App() {
     // 1. Fetch shared users across devices (Vercel, mobile, desktop)
     fetchSharedUsers().then((sharedUsers) => {
       if (sharedUsers && sharedUsers.length > 0) {
-        setUsers(sharedUsers);
+        setUsers(normalizeUsersMapel(sharedUsers).list);
       }
     });
 
@@ -408,8 +453,9 @@ export default function App() {
       .then((data) => {
         if (data) {
           if (Array.isArray(data.users) && data.users.length > 0) {
-            setUsers(data.users);
-            localStorage.setItem('alhikmah_users', JSON.stringify(data.users));
+            const normalizedUsers = normalizeUsersMapel(data.users).list;
+            setUsers(normalizedUsers);
+            localStorage.setItem('alhikmah_users', JSON.stringify(normalizedUsers));
           }
           if (data.settings && typeof data.settings === 'object') {
             setSettings((prev) =>
@@ -478,18 +524,26 @@ export default function App() {
       },
       onMapelUpdate: (items) => {
         if (Array.isArray(items) && items.length > 0) {
-          setMapelList(items);
+          const { list: normalizedMapel, changed } = normalizeMapelList(items);
+          setMapelList(normalizedMapel);
           try {
-            localStorage.setItem('alhikmah_mapel', JSON.stringify(items));
+            localStorage.setItem('alhikmah_mapel', JSON.stringify(normalizedMapel));
           } catch (e) {}
+          if (changed) {
+            syncMapelToFirestore(normalizedMapel, 'system-migration').catch(() => {});
+          }
         }
       },
       onUsersUpdate: (items) => {
         if (Array.isArray(items) && items.length > 0) {
-          setUsers(items);
+          const { list: normalizedUsers, changed } = normalizeUsersMapel(items);
+          setUsers(normalizedUsers);
           try {
-            localStorage.setItem('alhikmah_users', JSON.stringify(items));
+            localStorage.setItem('alhikmah_users', JSON.stringify(normalizedUsers));
           } catch (e) {}
+          if (changed) {
+            syncUsersToFirestore(normalizedUsers, 'system-migration').catch(() => {});
+          }
         }
       },
     });

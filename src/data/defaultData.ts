@@ -73,7 +73,7 @@ export const DEFAULT_MAPEL: MataPelajaran[] = [
   // 3. BAHASA INGGRIS
   { id: 'en-1', kategori: '3. BAHASA INGGRIS', nomorUrut: 1, nama: 'Grammar', kkm: 40 },
   { id: 'en-2', kategori: '3. BAHASA INGGRIS', nomorUrut: 2, nama: 'Stories For You', kkm: 40 },
-  { id: 'en-3', kategori: '3. BAHASA INGGRIS', nomorUrut: 3, nama: 'Speaking', kkm: 40 },
+  { id: 'en-3', kategori: '3. BAHASA INGGRIS', nomorUrut: 3, nama: 'Six Step/ Speaking', kkm: 40 },
   { id: 'en-4', kategori: '3. BAHASA INGGRIS', nomorUrut: 4, nama: 'Dictation', kkm: 40 },
   { id: 'en-5', kategori: '3. BAHASA INGGRIS', nomorUrut: 5, nama: 'Vocabularies', kkm: 40 },
 ];
