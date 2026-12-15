@@ -1,20 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { RaportSettings, AppUser } from '../types';
 import { KELAS_OPTIONS } from '../data/defaultData';
-import { Save, CheckCircle2, Settings as SettingsIcon, Calendar, User, Building, MapPin, UserCheck, Shield } from 'lucide-react';
+import { Save, CheckCircle2, Settings as SettingsIcon, Calendar, User, Building, UserCheck, Image as ImageIcon } from 'lucide-react';
 
 interface SettingRaportViewProps {
   settings: RaportSettings;
   users?: AppUser[];
   onSaveSettings: (newSettings: RaportSettings) => void;
   onNavigateToUserManagement?: () => void;
+  onNavigateToUploadLogo?: () => void;
 }
 
 export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
   settings,
   users = [],
   onSaveSettings,
-  onNavigateToUserManagement,
+  onNavigateToUploadLogo,
 }) => {
   const [formData, setFormData] = useState<RaportSettings>({ ...settings });
   const [saved, setSaved] = useState(false);
@@ -321,6 +322,38 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold"
               />
             </div>
+
+            {onNavigateToUploadLogo && (
+              <div className="sm:col-span-2 pt-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-1 shrink-0">
+                      <img
+                        src={formData.logoUrl || '/logo-alhikmah.svg'}
+                        alt="Logo Pesantren"
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-slate-800 uppercase">
+                        Logo Pesantren pada Kop & Cover Raport
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Unggah atau ubah logo pesantren khusus untuk kelas Anda
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onNavigateToUploadLogo}
+                    className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                  >
+                    <ImageIcon className="w-3.5 h-3.5" />
+                    Upload Logo Pesantren
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

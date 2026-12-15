@@ -322,7 +322,9 @@ export default function App() {
         namaYayasan: incomingGlobal.namaYayasan ?? prevSettings.namaYayasan,
         namaPesantren: incomingGlobal.namaPesantren ?? prevSettings.namaPesantren,
         alamatPesantren: incomingGlobal.alamatPesantren ?? prevSettings.alamatPesantren,
-        logoUrl: incomingGlobal.logoUrl ?? prevSettings.logoUrl,
+        logoUrl: prevSettings.customLogoByWali
+          ? prevSettings.logoUrl
+          : incomingGlobal.logoUrl || prevSettings.logoUrl,
         namaKepalaKepesantrenan:
           incomingGlobal.namaKepalaKepesantrenan ?? prevSettings.namaKepalaKepesantrenan,
         semester: incomingGlobal.semester ?? prevSettings.semester,
@@ -562,7 +564,13 @@ export default function App() {
       if (savedWali && savedWali !== 'undefined' && savedWali !== 'null') {
         const parsed = JSON.parse(savedWali);
         if (parsed && typeof parsed === 'object') {
-          setSettings((prev) => ({ ...prev, ...parsed }));
+          setSettings((prev) => ({
+            ...prev,
+            ...parsed,
+            logoUrl: parsed.customLogoByWali
+              ? (parsed.logoUrl ?? '')
+              : (parsed.logoUrl || prev.logoUrl),
+          }));
         }
       } else {
         setSettings((prev) => ({
@@ -576,7 +584,13 @@ export default function App() {
 
     const unsubWaliSettings = subscribeToWaliSettings(waliKey, (waliSettings) => {
       if (waliSettings && typeof waliSettings === 'object') {
-        setSettings((prev) => ({ ...prev, ...waliSettings }));
+        setSettings((prev) => ({
+          ...prev,
+          ...waliSettings,
+          logoUrl: waliSettings.customLogoByWali
+            ? (waliSettings.logoUrl ?? '')
+            : (waliSettings.logoUrl || prev.logoUrl),
+        }));
         try {
           localStorage.setItem(`alhikmah_settings_wali_${waliKey}`, JSON.stringify(waliSettings));
         } catch (e) {}
@@ -648,30 +662,42 @@ export default function App() {
       if (user.role === 'walikelas') {
         const waliKey = normalizeOwnerUsername(user) || user.id;
         let restored: Partial<RaportSettings> | null = null;
+        let globalBase: RaportSettings = { ...DEFAULT_RAPORT_SETTINGS };
         try {
+          const savedGlobal = localStorage.getItem('alhikmah_settings');
+          if (savedGlobal && savedGlobal !== 'undefined' && savedGlobal !== 'null') {
+            globalBase = { ...DEFAULT_RAPORT_SETTINGS, ...JSON.parse(savedGlobal) };
+          }
           const savedWali = waliKey
             ? localStorage.getItem(`alhikmah_settings_wali_${waliKey}`)
             : null;
-          if (savedWali) {
+          if (savedWali && savedWali !== 'undefined' && savedWali !== 'null') {
             restored = JSON.parse(savedWali);
           }
         } catch (e) {}
 
-        setSettings((prev) => ({
-          ...prev,
-          ...(restored || {}),
-          namaWaliKelas:
-            restored?.namaWaliKelas ||
-            user.namaLengkap ||
-            user.fullName ||
-            prev.namaWaliKelas,
-          nipWaliKelas: restored?.nipWaliKelas ?? user.nip ?? prev.nipWaliKelas,
-          namaKelas:
-            restored?.namaKelas ||
-            user.kelasAkses ||
-            user.assignedClass ||
-            prev.namaKelas,
-        }));
+        setSettings((prev) => {
+          const base = prev.customLogoByWali ? globalBase : prev;
+          return {
+            ...base,
+            ...(restored || {}),
+            customLogoByWali: restored?.customLogoByWali ?? false,
+            logoUrl: restored?.customLogoByWali
+              ? (restored.logoUrl ?? '')
+              : (restored?.logoUrl || base.logoUrl || ''),
+            namaWaliKelas:
+              restored?.namaWaliKelas ||
+              user.namaLengkap ||
+              user.fullName ||
+              base.namaWaliKelas,
+            nipWaliKelas: restored?.nipWaliKelas ?? user.nip ?? base.nipWaliKelas,
+            namaKelas:
+              restored?.namaKelas ||
+              user.kelasAkses ||
+              user.assignedClass ||
+              base.namaKelas,
+          };
+        });
       }
     }
     handleRefreshData();
@@ -714,10 +740,14 @@ export default function App() {
     localStorage.removeItem('alhikmah_current_user');
     try {
       const savedGlobal = localStorage.getItem('alhikmah_settings');
-      if (savedGlobal) {
-        setSettings({ ...DEFAULT_RAPORT_SETTINGS, ...JSON.parse(savedGlobal) });
+      if (savedGlobal && savedGlobal !== 'undefined' && savedGlobal !== 'null') {
+        setSettings({ ...DEFAULT_RAPORT_SETTINGS, ...JSON.parse(savedGlobal), customLogoByWali: false });
+      } else {
+        setSettings({ ...DEFAULT_RAPORT_SETTINGS });
       }
-    } catch (e) {}
+    } catch (e) {
+      setSettings({ ...DEFAULT_RAPORT_SETTINGS });
+    }
   };
 
   const handleSaveNilai = (newNilai: NilaiSantri) => {
@@ -826,6 +856,25 @@ export default function App() {
   };
 
   const handleUpdateLogo = (logoUrl: string) => {
+    if (currentUser?.role === 'walikelas') {
+      const waliKey = normalizeOwnerUsername(currentUser) || currentUser.id;
+      setSettings((prev) => {
+        const next: RaportSettings = {
+          ...prev,
+          logoUrl,
+          customLogoByWali: true,
+        };
+        if (waliKey) {
+          try {
+            localStorage.setItem(`alhikmah_settings_wali_${waliKey}`, JSON.stringify(next));
+          } catch (e) {}
+          syncWaliSettingsToFirestore(waliKey, next).catch(() => {});
+        }
+        return next;
+      });
+      return;
+    }
+
     setSettings((prev) => {
       const next = { ...prev, logoUrl };
       syncSettingsToFirestore(next, currentUser?.email || currentUser?.username).catch(() => {});
@@ -1150,6 +1199,12 @@ export default function App() {
             desc: 'Kelas, Wali, Kepala, Tanggal',
           },
           {
+            id: 'upload-logo' as const,
+            label: 'Upload Logo Pesantren',
+            icon: ImageIcon,
+            desc: 'Logo Sampul, Kop & Raport Kelas',
+          },
+          {
             id: 'google-sheets' as const,
             label: 'Database Google Sheet',
             icon: Database,
@@ -1165,7 +1220,7 @@ export default function App() {
         : 'user-management'
       : currentUser.role === 'guru'
       ? 'input-nilai'
-      : currentMenu === 'upload-logo' || currentMenu === 'user-management' || currentMenu === 'download-raport'
+      : currentMenu === 'user-management' || currentMenu === 'download-raport'
       ? 'input-nilai'
       : currentMenu;
 
@@ -1442,7 +1497,11 @@ export default function App() {
         )}
 
         {effectiveMenu === 'upload-logo' && (
-          <UploadLogoView settings={settings} onUpdateLogo={handleUpdateLogo} />
+          <UploadLogoView
+            settings={settings}
+            currentUser={currentUser}
+            onUpdateLogo={handleUpdateLogo}
+          />
         )}
 
         {effectiveMenu === 'lulus-naik' && (
@@ -1461,6 +1520,7 @@ export default function App() {
             users={users}
             onSaveSettings={handleSaveSettings}
             onNavigateToUserManagement={() => setCurrentMenu('user-management')}
+            onNavigateToUploadLogo={() => setCurrentMenu('upload-logo')}
           />
         )}
 

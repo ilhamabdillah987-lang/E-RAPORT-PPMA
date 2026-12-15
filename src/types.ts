@@ -127,6 +127,7 @@ export interface RaportSettings {
   tanggalKenaikanKelulusan: string;
   tanggalKenaikan?: string;
   logoUrl: string;
+  customLogoByWali?: boolean;
   googleSheetWebAppUrl?: string;
   googleSpreadsheetId?: string;
   lastGoogleSheetSync?: string;
