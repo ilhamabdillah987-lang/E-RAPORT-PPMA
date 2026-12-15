@@ -1,4 +1,5 @@
 import { Santri, MataPelajaran, NilaiSantri, RaportSettings, AppUser } from '../types';
+import { isDashScore, parseScoreNumber } from '../utils/helpers';
 
 export interface GoogleSpreadsheetItem {
   id: string;
@@ -203,12 +204,31 @@ export const writeAllDataToSpreadsheet = async (
 
     mapelList.forEach((m) => {
       const item = n?.akademik?.[m.id];
-      const tulis = item?.tulis?.skor || 0;
-      const lisan = item?.lisan?.skor || 0;
-      const avg = Number(((tulis + lisan) / 2).toFixed(2));
-      row.push(tulis, lisan, avg);
-      totalScore += avg;
-      count++;
+      const tulisRaw = item?.tulis?.skor;
+      const lisanRaw = item?.lisan?.skor;
+      const tulisIsDash = isDashScore(tulisRaw);
+      const lisanIsDash = isDashScore(lisanRaw);
+      const tulisNum = parseScoreNumber(tulisRaw);
+      const lisanNum = parseScoreNumber(lisanRaw);
+
+      let avg: number | null = null;
+      if (tulisNum !== null && lisanNum !== null) {
+        avg = Number(((tulisNum + lisanNum) / 2).toFixed(2));
+      } else if (tulisNum !== null) {
+        avg = Number(tulisNum.toFixed(2));
+      } else if (lisanNum !== null) {
+        avg = Number(lisanNum.toFixed(2));
+      }
+
+      row.push(
+        tulisIsDash ? '-' : tulisNum ?? 0,
+        lisanIsDash ? '-' : lisanNum ?? 0,
+        avg !== null ? avg : '-'
+      );
+      if (avg !== null) {
+        totalScore += avg;
+        count++;
+      }
     });
 
     const finalAvg = count > 0 ? Number((totalScore / count).toFixed(2)) : 0;

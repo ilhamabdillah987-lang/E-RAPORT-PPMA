@@ -73,7 +73,7 @@ export interface MataPelajaran {
 }
 
 export interface NilaiItem {
-  skor: number;
+  skor: number | string;
   huruf: string; // e.g. '-', 'A', 'B', 'C', 'D' or Terbilang
 }
 

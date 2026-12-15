@@ -418,22 +418,31 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
                 if (cellVal === undefined || cellVal === null || cellVal === '') return;
 
                 if (mapping.mapelId) {
-                  const numVal = Number(cellVal) || 0;
+                  const isDash = String(cellVal).trim() === '-';
                   const currentAkademik = existing.akademik[mapping.mapelId] || {
                     tulis: { skor: 0, huruf: '-' },
                     lisan: { skor: 0, huruf: '-' },
                   };
 
-                  if (mapping.type === 'tulis') {
-                    currentAkademik.tulis = {
-                      skor: numVal,
-                      huruf: numVal > 0 ? (numVal >= 85 ? 'A' : numVal >= 75 ? 'B' : 'C') : '-',
-                    };
-                  } else if (mapping.type === 'lisan') {
-                    currentAkademik.lisan = {
-                      skor: numVal,
-                      huruf: numVal > 0 ? (numVal >= 85 ? 'A' : numVal >= 75 ? 'B' : 'C') : '-',
-                    };
+                  if (isDash) {
+                    if (mapping.type === 'tulis') {
+                      currentAkademik.tulis = { skor: '-', huruf: '-' };
+                    } else if (mapping.type === 'lisan') {
+                      currentAkademik.lisan = { skor: '-', huruf: '-' };
+                    }
+                  } else {
+                    const numVal = Number(cellVal) || 0;
+                    if (mapping.type === 'tulis') {
+                      currentAkademik.tulis = {
+                        skor: numVal,
+                        huruf: numVal > 0 ? (numVal >= 85 ? 'A' : numVal >= 75 ? 'B' : 'C') : '-',
+                      };
+                    } else if (mapping.type === 'lisan') {
+                      currentAkademik.lisan = {
+                        skor: numVal,
+                        huruf: numVal > 0 ? (numVal >= 85 ? 'A' : numVal >= 75 ? 'B' : 'C') : '-',
+                      };
+                    }
                   }
                   existing.akademik[mapping.mapelId] = currentAkademik;
                 } else if (mapping.type === 'spiritual') {
@@ -489,17 +498,37 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
               };
 
               mapelList.forEach((m) => {
-                const tulisVal = Number(r[`${m.nama} (Tulis)`] || r[`${m.nama} (T)`]) || 0;
-                const lisanVal = Number(r[`${m.nama} (Lisan)`] || r[`${m.nama} (L)`]) || 0;
+                const rawTulis = r[`${m.nama} (Tulis)`] ?? r[`${m.nama} (T)`];
+                const rawLisan = r[`${m.nama} (Lisan)`] ?? r[`${m.nama} (L)`];
+                const tulisIsDash = String(rawTulis ?? '').trim() === '-';
+                const lisanIsDash = String(rawLisan ?? '').trim() === '-';
+                const tulisVal = tulisIsDash ? 0 : Number(rawTulis) || 0;
+                const lisanVal = lisanIsDash ? 0 : Number(rawLisan) || 0;
 
                 existing.akademik[m.id] = {
                   tulis: {
-                    skor: tulisVal,
-                    huruf: tulisVal > 0 ? (tulisVal >= 85 ? 'A' : tulisVal >= 75 ? 'B' : 'C') : '-',
+                    skor: tulisIsDash ? '-' : tulisVal,
+                    huruf: tulisIsDash
+                      ? '-'
+                      : tulisVal > 0
+                      ? tulisVal >= 85
+                        ? 'A'
+                        : tulisVal >= 75
+                        ? 'B'
+                        : 'C'
+                      : '-',
                   },
                   lisan: {
-                    skor: lisanVal,
-                    huruf: lisanVal > 0 ? (lisanVal >= 85 ? 'A' : lisanVal >= 75 ? 'B' : 'C') : '-',
+                    skor: lisanIsDash ? '-' : lisanVal,
+                    huruf: lisanIsDash
+                      ? '-'
+                      : lisanVal > 0
+                      ? lisanVal >= 85
+                        ? 'A'
+                        : lisanVal >= 75
+                        ? 'B'
+                        : 'C'
+                      : '-',
                   },
                 };
               });

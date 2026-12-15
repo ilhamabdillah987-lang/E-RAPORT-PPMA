@@ -7,7 +7,13 @@ import {
   EkstrakurikulerItem,
   AppUser,
 } from '../types';
-import { calculateScoreLetter, calculateSantriRerata, terbilangAngka } from '../utils/helpers';
+import {
+  calculateScoreLetter,
+  calculateSantriRerata,
+  terbilangAngka,
+  isDashScore,
+  parseScoreNumber,
+} from '../utils/helpers';
 import { KELAS_OPTIONS } from '../data/defaultData';
 import {
   exportSantriTemplate,
@@ -228,15 +234,34 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
     setFormNilai(getInitialNilai(id));
   };
 
-  // When score changes in single mode
+  // When score changes in single mode (supports numbers 0-100 or '-')
   const handleScoreChange = (
     mapelId: string,
     field: 'tulis' | 'lisan',
     valueStr: string,
     kkm: number
   ) => {
-    const num = Math.min(100, Math.max(0, Number(valueStr) || 0));
-    const letter = calculateScoreLetter(num, kkm);
+    const trimmed = valueStr.trim();
+    let nextSkor: number | string = 0;
+    let letter = '-';
+
+    if (trimmed === '-') {
+      nextSkor = '-';
+      letter = '-';
+    } else if (trimmed === '') {
+      nextSkor = 0;
+      letter = '-';
+    } else {
+      const cleanedDigits = trimmed.replace(/[^0-9]/g, '');
+      if (!cleanedDigits) {
+        nextSkor = 0;
+        letter = '-';
+      } else {
+        const num = Math.min(100, Math.max(0, Number(cleanedDigits) || 0));
+        nextSkor = num;
+        letter = calculateScoreLetter(num, kkm);
+      }
+    }
 
     setFormNilai((prev) => {
       const existing = prev.akademik[mapelId] || {
@@ -251,7 +276,7 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
           [mapelId]: {
             ...existing,
             [field]: {
-              skor: num,
+              skor: nextSkor,
               huruf: letter,
             },
           },
@@ -649,7 +674,14 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                         activeSubjects.length > 0 &&
                         activeSubjects.every((m) => {
                           const score = sNilai?.akademik?.[m.id];
-                          return (score?.tulis?.skor || 0) > 0 || (score?.lisan?.skor || 0) > 0;
+                          const t = score?.tulis?.skor;
+                          const l = score?.lisan?.skor;
+                          return (
+                            isDashScore(t) ||
+                            (parseScoreNumber(t) || 0) > 0 ||
+                            isDashScore(l) ||
+                            (parseScoreNumber(l) || 0) > 0
+                          );
                         });
 
                       return (
@@ -850,12 +882,35 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                     <div className="divide-y divide-slate-100">
                       {mapelInCat.map((mapel) => {
                         const nilaiItem = formNilai.akademik?.[mapel.id];
-                        const tulisVal = nilaiItem?.tulis?.skor ?? 0;
-                        const lisanVal = nilaiItem?.lisan?.skor ?? 0;
-                        const rerataMapel =
-                          tulisVal > 0 || lisanVal > 0
-                            ? Math.round((tulisVal + lisanVal) / 2)
-                            : 0;
+                        const tulisRaw = nilaiItem?.tulis?.skor ?? 0;
+                        const lisanRaw = nilaiItem?.lisan?.skor ?? 0;
+                        const tulisIsDash = isDashScore(tulisRaw);
+                        const lisanIsDash = isDashScore(lisanRaw);
+                        const tulisNum = parseScoreNumber(tulisRaw);
+                        const lisanNum = parseScoreNumber(lisanRaw);
+
+                        let rerataMapel: number | null = null;
+                        if (tulisNum !== null && lisanNum !== null) {
+                          rerataMapel =
+                            tulisNum > 0 || lisanNum > 0
+                              ? Math.round((tulisNum + lisanNum) / 2)
+                              : 0;
+                        } else if (tulisNum !== null) {
+                          rerataMapel = tulisNum;
+                        } else if (lisanNum !== null) {
+                          rerataMapel = lisanNum;
+                        }
+
+                        const tulisInputVal = tulisIsDash
+                          ? '-'
+                          : tulisNum && tulisNum > 0
+                          ? String(tulisNum)
+                          : '';
+                        const lisanInputVal = lisanIsDash
+                          ? '-'
+                          : lisanNum && lisanNum > 0
+                          ? String(lisanNum)
+                          : '';
 
                         return (
                           <div
@@ -881,15 +936,15 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                               {/* 1. Nilai Tulis */}
                               <div className="space-y-1">
                                 <label className="text-[10px] font-extrabold uppercase text-slate-500">
-                                  Tulis (0-100)
+                                  Tulis (0-100 / -)
                                 </label>
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-1.5">
                                   <input
-                                    type="number"
-                                    min="0"
-                                    max="100"
-                                    value={tulisVal || ''}
-                                    placeholder="0"
+                                    type="text"
+                                    inputMode="text"
+                                    maxLength={3}
+                                    value={tulisInputVal}
+                                    placeholder="0 / -"
                                     onChange={(e) =>
                                       handleScoreChange(
                                         mapel.id,
@@ -898,29 +953,48 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                                         mapel.kkm
                                       )
                                     }
-                                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-center font-bold text-xs focus:bg-white focus:ring-2 focus:ring-emerald-600"
+                                    className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-center font-bold text-xs focus:bg-white focus:ring-2 focus:ring-emerald-600"
                                   />
-                                  <span className="text-xs font-mono font-bold text-emerald-800 w-5">
-                                    {nilaiItem?.tulis?.huruf || '-'}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleScoreChange(
+                                        mapel.id,
+                                        'tulis',
+                                        tulisIsDash ? '' : '-',
+                                        mapel.kkm
+                                      )
+                                    }
+                                    title="Isi atau hapus strip (-)"
+                                    className={`px-2 py-2 rounded-lg text-xs font-black border cursor-pointer transition-colors shrink-0 ${
+                                      tulisIsDash
+                                        ? 'bg-emerald-700 text-white border-emerald-700'
+                                        : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+                                    }`}
+                                  >
+                                    -
+                                  </button>
+                                  <span className="text-xs font-mono font-bold text-emerald-800 w-5 text-center">
+                                    {tulisIsDash ? '-' : nilaiItem?.tulis?.huruf || '-'}
                                   </span>
                                 </div>
                                 <div className="text-[9px] text-slate-400 truncate">
-                                  {terbilangAngka(tulisVal)}
+                                  {terbilangAngka(tulisRaw)}
                                 </div>
                               </div>
 
                               {/* 2. Nilai Lisan */}
                               <div className="space-y-1">
                                 <label className="text-[10px] font-extrabold uppercase text-slate-500">
-                                  Lisan (0-100)
+                                  Lisan (0-100 / -)
                                 </label>
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-1.5">
                                   <input
-                                    type="number"
-                                    min="0"
-                                    max="100"
-                                    value={lisanVal || ''}
-                                    placeholder="0"
+                                    type="text"
+                                    inputMode="text"
+                                    maxLength={3}
+                                    value={lisanInputVal}
+                                    placeholder="0 / -"
                                     onChange={(e) =>
                                       handleScoreChange(
                                         mapel.id,
@@ -929,14 +1003,33 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                                         mapel.kkm
                                       )
                                     }
-                                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-center font-bold text-xs focus:bg-white focus:ring-2 focus:ring-emerald-600"
+                                    className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-center font-bold text-xs focus:bg-white focus:ring-2 focus:ring-emerald-600"
                                   />
-                                  <span className="text-xs font-mono font-bold text-emerald-800 w-5">
-                                    {nilaiItem?.lisan?.huruf || '-'}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleScoreChange(
+                                        mapel.id,
+                                        'lisan',
+                                        lisanIsDash ? '' : '-',
+                                        mapel.kkm
+                                      )
+                                    }
+                                    title="Isi atau hapus strip (-)"
+                                    className={`px-2 py-2 rounded-lg text-xs font-black border cursor-pointer transition-colors shrink-0 ${
+                                      lisanIsDash
+                                        ? 'bg-emerald-700 text-white border-emerald-700'
+                                        : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+                                    }`}
+                                  >
+                                    -
+                                  </button>
+                                  <span className="text-xs font-mono font-bold text-emerald-800 w-5 text-center">
+                                    {lisanIsDash ? '-' : nilaiItem?.lisan?.huruf || '-'}
                                   </span>
                                 </div>
                                 <div className="text-[9px] text-slate-400 truncate">
-                                  {terbilangAngka(lisanVal)}
+                                  {terbilangAngka(lisanRaw)}
                                 </div>
                               </div>
 
@@ -946,7 +1039,7 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                                   Nilai Akhir
                                 </span>
                                 <span className="text-sm font-black text-slate-800">
-                                  {rerataMapel > 0 ? rerataMapel : '-'}
+                                  {rerataMapel !== null && rerataMapel > 0 ? rerataMapel : '-'}
                                 </span>
                               </div>
 
@@ -956,7 +1049,11 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                                   Predikat
                                 </span>
                                 <span className="text-xs font-black text-emerald-700">
-                                  {rerataMapel >= mapel.kkm ? 'Tuntas' : 'Remidi'}
+                                  {rerataMapel === null
+                                    ? '-'
+                                    : rerataMapel >= mapel.kkm
+                                    ? 'Tuntas'
+                                    : 'Remidi'}
                                 </span>
                               </div>
                             </div>

@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
 import { Santri, MataPelajaran, NilaiSantri, RaportSettings } from '../types';
+import { isDashScore, parseScoreNumber } from './helpers';
 
 // Standard thin border for every cell
 const THIN_BORDER: Partial<ExcelJS.Borders> = {
@@ -489,16 +490,30 @@ export async function exportLeggerXLSX(
 
     mapelList.forEach((m) => {
       const item = n?.akademik?.[m.id];
-      const tulis = item?.tulis?.skor || 0;
-      const lisan = item?.lisan?.skor || 0;
-      const avg = Number(((tulis + lisan) / 2).toFixed(1));
+      const tulisRaw = item?.tulis?.skor;
+      const lisanRaw = item?.lisan?.skor;
+      const tulisIsDash = isDashScore(tulisRaw);
+      const lisanIsDash = isDashScore(lisanRaw);
+      const tulisNum = parseScoreNumber(tulisRaw);
+      const lisanNum = parseScoreNumber(lisanRaw);
 
-      row.getCell(dCol).value = tulis || '';
-      row.getCell(dCol + 1).value = lisan || '';
-      row.getCell(dCol + 2).value = avg || '';
+      let avg: number | null = null;
+      if (tulisNum !== null && lisanNum !== null) {
+        avg = Number(((tulisNum + lisanNum) / 2).toFixed(1));
+      } else if (tulisNum !== null) {
+        avg = Number(tulisNum.toFixed(1));
+      } else if (lisanNum !== null) {
+        avg = Number(lisanNum.toFixed(1));
+      }
 
-      sumRerata += avg;
-      mapelCount++;
+      row.getCell(dCol).value = tulisIsDash ? '-' : tulisNum || '';
+      row.getCell(dCol + 1).value = lisanIsDash ? '-' : lisanNum || '';
+      row.getCell(dCol + 2).value = avg !== null ? avg || '' : '-';
+
+      if (avg !== null) {
+        sumRerata += avg;
+        mapelCount++;
+      }
       dCol += 3;
     });
 
@@ -722,16 +737,30 @@ export async function exportAllDataCustomXLSX(
 
     mapelList.forEach((m) => {
       const item = n?.akademik?.[m.id];
-      const tulis = item?.tulis?.skor || 0;
-      const lisan = item?.lisan?.skor || 0;
-      const avg = Number(((tulis + lisan) / 2).toFixed(1));
+      const tulisRaw = item?.tulis?.skor;
+      const lisanRaw = item?.lisan?.skor;
+      const tulisIsDash = isDashScore(tulisRaw);
+      const lisanIsDash = isDashScore(lisanRaw);
+      const tulisNum = parseScoreNumber(tulisRaw);
+      const lisanNum = parseScoreNumber(lisanRaw);
 
-      row.getCell(dCol).value = tulis || '';
-      row.getCell(dCol + 1).value = lisan || '';
-      row.getCell(dCol + 2).value = avg || '';
+      let avg: number | null = null;
+      if (tulisNum !== null && lisanNum !== null) {
+        avg = Number(((tulisNum + lisanNum) / 2).toFixed(1));
+      } else if (tulisNum !== null) {
+        avg = Number(tulisNum.toFixed(1));
+      } else if (lisanNum !== null) {
+        avg = Number(lisanNum.toFixed(1));
+      }
 
-      sumRerata += avg;
-      mapelCount++;
+      row.getCell(dCol).value = tulisIsDash ? '-' : tulisNum || '';
+      row.getCell(dCol + 1).value = lisanIsDash ? '-' : lisanNum || '';
+      row.getCell(dCol + 2).value = avg !== null ? avg || '' : '-';
+
+      if (avg !== null) {
+        sumRerata += avg;
+        mapelCount++;
+      }
       dCol += 3;
     });
 

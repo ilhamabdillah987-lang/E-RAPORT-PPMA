@@ -1,16 +1,31 @@
 import { NilaiSantri, MataPelajaran } from '../types';
 
-export function calculateScoreLetter(score: number, kkm = 40): string {
-  if (score === 0 || isNaN(score)) return '-';
-  if (score >= 85) return 'A';
-  if (score >= 75) return 'B';
-  if (score >= 60) return 'C';
-  if (score >= kkm) return 'D';
+export function isDashScore(val: unknown): boolean {
+  return typeof val === 'string' && val.trim() === '-';
+}
+
+export function parseScoreNumber(val: unknown): number | null {
+  if (val === null || val === undefined || val === '' || isDashScore(val)) {
+    return null;
+  }
+  const num = Number(val);
+  return isNaN(num) ? null : num;
+}
+
+export function calculateScoreLetter(score: number | string, kkm = 40): string {
+  const num = parseScoreNumber(score);
+  if (num === null || num === 0) return '-';
+  if (num >= 85) return 'A';
+  if (num >= 75) return 'B';
+  if (num >= 60) return 'C';
+  if (num >= kkm) return 'D';
   return 'E';
 }
 
-export function terbilangAngka(nilai: number): string {
-  if (nilai === 0) return 'Nol';
+export function terbilangAngka(nilai: number | string): string {
+  if (isDashScore(nilai)) return '-';
+  const num = parseScoreNumber(nilai);
+  if (num === null || num === 0) return 'Nol';
   const satuan = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
   
   function convert(n: number): string {
@@ -22,7 +37,7 @@ export function terbilangAngka(nilai: number): string {
     return n.toString();
   }
 
-  const rounded = Math.round(nilai);
+  const rounded = Math.round(num);
   return convert(rounded);
 }
 
@@ -34,10 +49,18 @@ export function calculateSantriRerata(nilaiSantri?: NilaiSantri, mapelList: Mata
   mapelList.forEach((mapel) => {
     const item = nilaiSantri.akademik[mapel.id];
     if (item) {
-      const tulis = Number(item.tulis?.skor) || 0;
-      const lisan = Number(item.lisan?.skor) || 0;
-      totalScore += (tulis + lisan) / 2;
-      count++;
+      const tulis = parseScoreNumber(item.tulis?.skor);
+      const lisan = parseScoreNumber(item.lisan?.skor);
+      if (tulis !== null && lisan !== null) {
+        totalScore += (tulis + lisan) / 2;
+        count++;
+      } else if (tulis !== null) {
+        totalScore += tulis;
+        count++;
+      } else if (lisan !== null) {
+        totalScore += lisan;
+        count++;
+      }
     }
   });
 

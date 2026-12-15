@@ -2,7 +2,7 @@ import React from 'react';
 import { Santri, RaportSettings, MataPelajaran, NilaiSantri } from '../../types';
 import { RaportKop } from './RaportKop';
 import { RaportHeaderMeta } from './RaportHeaderMeta';
-import { calculateScoreLetter } from '../../utils/helpers';
+import { calculateScoreLetter, isDashScore, parseScoreNumber } from '../../utils/helpers';
 
 interface RaportAkademikProps {
   santri: Santri;
@@ -78,15 +78,29 @@ export const RaportAkademik: React.FC<RaportAkademikProps> = ({
                     {/* Subject Rows */}
                     {categoryMapels.map((mapel, index) => {
                       const item = nilaiSantri?.akademik?.[mapel.id];
-                      const tulisSkor = item?.tulis?.skor ?? 0;
-                      const tulisHuruf = item?.tulis?.huruf && item?.tulis?.huruf !== '-' 
-                        ? item.tulis.huruf 
-                        : (tulisSkor > 0 ? calculateScoreLetter(tulisSkor, mapel.kkm) : '-');
-                      
-                      const lisanSkor = item?.lisan?.skor ?? 0;
-                      const lisanHuruf = item?.lisan?.huruf && item?.lisan?.huruf !== '-'
+                      const tulisSkorRaw = item?.tulis?.skor ?? 0;
+                      const tulisIsDash = isDashScore(tulisSkorRaw);
+                      const tulisNum = parseScoreNumber(tulisSkorRaw) ?? 0;
+                      const tulisSkor = tulisIsDash ? '-' : tulisNum;
+                      const tulisHuruf = tulisIsDash
+                        ? '-'
+                        : item?.tulis?.huruf && item?.tulis?.huruf !== '-'
+                        ? item.tulis.huruf
+                        : tulisNum > 0
+                        ? calculateScoreLetter(tulisNum, mapel.kkm)
+                        : '-';
+
+                      const lisanSkorRaw = item?.lisan?.skor ?? 0;
+                      const lisanIsDash = isDashScore(lisanSkorRaw);
+                      const lisanNum = parseScoreNumber(lisanSkorRaw) ?? 0;
+                      const lisanSkor = lisanIsDash ? '-' : lisanNum;
+                      const lisanHuruf = lisanIsDash
+                        ? '-'
+                        : item?.lisan?.huruf && item?.lisan?.huruf !== '-'
                         ? item.lisan.huruf
-                        : (lisanSkor > 0 ? calculateScoreLetter(lisanSkor, mapel.kkm) : '-');
+                        : lisanNum > 0
+                        ? calculateScoreLetter(lisanNum, mapel.kkm)
+                        : '-';
 
                       return (
                         <tr key={mapel.id} className="hover:bg-slate-50/80 border-b border-black">

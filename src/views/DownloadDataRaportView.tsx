@@ -7,6 +7,7 @@ import {
   exportNilaiTemplate,
   exportLeggerXLSX,
 } from '../utils/excelTemplates';
+import { calculateSantriRerata } from '../utils/helpers';
 import {
   Download,
   FileSpreadsheet,
@@ -509,20 +510,8 @@ export const DownloadDataRaportView: React.FC<DownloadDataRaportViewProps> = ({
                     filteredSantri.map((s, i) => {
                       const n = nilaiMap[s.id];
                       const hasNilai = n && Object.keys(n.akademik || {}).length > 0;
-
-                      let totalScore = 0;
-                      let subjectCount = 0;
-                      if (hasNilai) {
-                        mapelList.forEach((m) => {
-                          const item = n.akademik?.[m.id];
-                          if (item) {
-                            const avg = ((item.tulis?.skor || 0) + (item.lisan?.skor || 0)) / 2;
-                            totalScore += avg;
-                            subjectCount++;
-                          }
-                        });
-                      }
-                      const finalAvg = subjectCount > 0 ? (totalScore / subjectCount).toFixed(1) : '-';
+                      const rerata = hasNilai ? calculateSantriRerata(n, mapelList) : 0;
+                      const finalAvg = hasNilai && rerata > 0 ? rerata.toFixed(1) : '-';
 
                       return (
                         <tr key={s.id} className="hover:bg-slate-50">

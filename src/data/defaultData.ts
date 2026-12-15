@@ -81,7 +81,7 @@ export const DEFAULT_MAPEL: MataPelajaran[] = [
 export const DEFAULT_SANTRI: Santri[] = [];
 
 export function createEmptyNilaiSantri(santriId: string, kelas: string): NilaiSantri {
-  const akademik: Record<string, { tulis: { skor: number; huruf: string }; lisan: { skor: number; huruf: string } }> = {};
+  const akademik: Record<string, { tulis: { skor: number | string; huruf: string }; lisan: { skor: number | string; huruf: string } }> = {};
   
   DEFAULT_MAPEL.forEach(m => {
     akademik[m.id] = {

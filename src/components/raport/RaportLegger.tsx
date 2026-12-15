@@ -164,8 +164,8 @@ export const RaportLegger: React.FC<RaportLeggerProps> = ({
                         const cell = n?.akademik?.[m.id];
                         return (
                           <React.Fragment key={m.id}>
-                            <td className="border border-black p-1">{cell?.tulis?.skor || 0}</td>
-                            <td className="border border-black p-1">{cell?.lisan?.skor || 0}</td>
+                            <td className="border border-black p-1">{cell?.tulis?.skor ?? 0}</td>
+                            <td className="border border-black p-1">{cell?.lisan?.skor ?? 0}</td>
                           </React.Fragment>
                         );
                       })}
