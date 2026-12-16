@@ -22,7 +22,7 @@ export const IdentitasSantriView: React.FC<IdentitasSantriViewProps> = ({
   onDeleteSantri,
   onNavigateMenu,
 }) => {
-  const waliClass = getUserAssignedClass(currentUser, settings.namaKelas);
+  const waliClass = (settings.namaKelas || getUserAssignedClass(currentUser) || '').trim();
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSantri, setEditingSantri] = useState<Santri | null>(null);

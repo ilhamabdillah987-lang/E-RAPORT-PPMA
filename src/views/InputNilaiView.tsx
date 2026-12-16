@@ -118,18 +118,57 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
     return counts;
   }, [santriList, settings.namaKelas]);
 
-  // Selected Class State (Allows Guru to switch between classes they teach)
+  // Selected Class State (Prioritizes classes that actually have inputted santri)
   const [selectedClass, setSelectedClass] = useState<string>(() => {
-    if (currentUser?.role === 'walikelas' && (currentUser.kelasAkses || currentUser.assignedClass)) {
-      return (currentUser.kelasAkses || currentUser.assignedClass || settings.namaKelas).trim();
+    const preferred = [
+      settings.namaKelas,
+      currentUser?.kelasAkses,
+      currentUser?.assignedClass,
+    ]
+      .map((c) => (c || '').trim())
+      .filter(Boolean);
+
+    for (const p of preferred) {
+      if (
+        santriList.some(
+          (s) => (s.kelasSaatIni || '').trim().toLowerCase() === p.toLowerCase()
+        )
+      ) {
+        return p;
+      }
     }
-    // For guru, find the first class that actually has santri
+
     const firstWithSantri = santriList.find((s) => (s.kelasSaatIni || '').trim());
     if (firstWithSantri?.kelasSaatIni) {
       return firstWithSantri.kelasSaatIni.trim();
     }
-    return settings.namaKelas || '7 MTS PUTRA';
+    return preferred[0] || '7 MTS PUTRA';
   });
+
+  // Auto-align selectedClass if Wali Kelas inputted/imported santri under a new class name
+  useEffect(() => {
+    if (santriList.length === 0 || selectedClass === 'Semua Kelas') return;
+    const hasMatch = santriList.some(
+      (s) => (s.kelasSaatIni || '').trim().toLowerCase() === selectedClass.trim().toLowerCase()
+    );
+    if (!hasMatch) {
+      const settingsMatch =
+        settings.namaKelas &&
+        santriList.some(
+          (s) =>
+            (s.kelasSaatIni || '').trim().toLowerCase() ===
+            settings.namaKelas.trim().toLowerCase()
+        );
+      if (settingsMatch) {
+        setSelectedClass(settings.namaKelas.trim());
+      } else {
+        const firstWithSantri = santriList.find((s) => (s.kelasSaatIni || '').trim());
+        if (firstWithSantri?.kelasSaatIni) {
+          setSelectedClass(firstWithSantri.kelasSaatIni.trim());
+        }
+      }
+    }
+  }, [santriList, settings.namaKelas]);
 
   // Filtered santri list based on selectedClass
   const displayedSantriList = useMemo(() => {
@@ -189,11 +228,14 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
 
   // Helper to build default empty NilaiSantri
   const getInitialNilai = (sId: string): NilaiSantri => {
+    const santriObj = santriList.find((s) => s.id === sId);
     return (
       nilaiMap[sId] || {
         id: `nilai-${sId}-${settings.semester}-${settings.tahunPelajaran}`,
         santriId: sId,
-        kelas: selectedClass !== 'Semua Kelas' ? selectedClass : settings.namaKelas,
+        kelas:
+          santriObj?.kelasSaatIni ||
+          (selectedClass !== 'Semua Kelas' ? selectedClass : settings.namaKelas),
         semester: settings.semester,
         tahunPelajaran: settings.tahunPelajaran,
         akademik: {},

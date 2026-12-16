@@ -130,17 +130,44 @@ export const InputSikapView: React.FC<InputSikapViewProps> = ({
 
   const [selectedClass, setSelectedClass] = useState<string>(() => {
     if (santriList.length > 0) {
-      const target = (currentUser?.kelasAkses || currentUser?.assignedClass || settings.namaKelas || '').trim();
-      if (
-        target &&
-        santriList.some((s) => (s.kelasSaatIni || '').trim().toLowerCase() === target.toLowerCase())
-      ) {
-        return target;
+      const preferred = [
+        settings.namaKelas,
+        currentUser?.kelasAkses,
+        currentUser?.assignedClass,
+      ]
+        .map((c) => (c || '').trim())
+        .filter(Boolean);
+
+      for (const p of preferred) {
+        if (
+          santriList.some(
+            (s) => (s.kelasSaatIni || '').trim().toLowerCase() === p.toLowerCase()
+          )
+        ) {
+          return p;
+        }
+      }
+      const firstWithSantri = santriList.find((s) => (s.kelasSaatIni || '').trim());
+      if (firstWithSantri?.kelasSaatIni) {
+        return firstWithSantri.kelasSaatIni.trim();
       }
       return 'Semua Kelas';
     }
     return settings.namaKelas || 'Semua Kelas';
   });
+
+  useEffect(() => {
+    if (santriList.length === 0 || selectedClass === 'Semua Kelas') return;
+    const hasMatch = santriList.some(
+      (s) => (s.kelasSaatIni || '').trim().toLowerCase() === selectedClass.trim().toLowerCase()
+    );
+    if (!hasMatch) {
+      const firstWithSantri = santriList.find((s) => (s.kelasSaatIni || '').trim());
+      if (firstWithSantri?.kelasSaatIni) {
+        setSelectedClass(firstWithSantri.kelasSaatIni.trim());
+      }
+    }
+  }, [santriList, settings.namaKelas]);
 
   const classSantriList = useMemo(() => {
     let list = santriList;

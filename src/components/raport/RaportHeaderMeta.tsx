@@ -31,7 +31,7 @@ export const RaportHeaderMeta: React.FC<RaportHeaderMetaProps> = ({ santri, sett
         <div className="flex">
           <span className="w-32 inline-block">Kelas</span>
           <span className="mr-2">:</span>
-          <span className="font-bold">{settings.namaKelas || santri.kelasSaatIni}</span>
+          <span className="font-bold">{santri.kelasSaatIni || settings.namaKelas}</span>
         </div>
         <div className="flex items-center">
           <span className="w-32 inline-block">Semester</span>

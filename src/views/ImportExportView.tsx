@@ -44,12 +44,10 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
   onImportNilai,
 }) => {
   const isWaliKelas = currentUser?.role === 'walikelas';
-  const waliClass = getUserAssignedClass(currentUser, settings.namaKelas);
+  const waliClass = (settings.namaKelas || getUserAssignedClass(currentUser) || '').trim();
   const isMultiGradeWali = waliClass.includes(',') || waliClass.toLowerCase().includes('semua');
   const [uploadMode, setUploadMode] = useState<'replace' | 'append'>('replace');
-  const [assignAllToWaliClass, setAssignAllToWaliClass] = useState<boolean>(
-    isWaliKelas && !isMultiGradeWali
-  );
+  const [assignAllToWaliClass, setAssignAllToWaliClass] = useState<boolean>(false);
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -101,11 +99,16 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
 
   // Selected class for downloading specific template
   const [selectedClass, setSelectedClass] = useState<string>(() => {
-    if (isWaliKelas && waliClass) {
+    if (
+      waliClass &&
+      santriList.some(
+        (s) => (s.kelasSaatIni || '').trim().toLowerCase() === waliClass.toLowerCase()
+      )
+    ) {
       return waliClass;
     }
     const firstWithSantri = santriList.find((s) => (s.kelasSaatIni || '').trim());
-    return firstWithSantri?.kelasSaatIni || settings.namaKelas || '7 MTS PUTRA';
+    return firstWithSantri?.kelasSaatIni || waliClass || '7 MTS PUTRA';
   });
 
   // Filtered santri list for template export

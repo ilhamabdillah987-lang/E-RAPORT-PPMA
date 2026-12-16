@@ -20,6 +20,14 @@ export const RaportLegger: React.FC<RaportLeggerProps> = ({
 }) => {
   const [viewMode, setViewMode] = useState<'ringkas' | 'lengkap'>('ringkas');
 
+  const uniqueSantriClasses = Array.from(
+    new Set(santriList.map((s) => (s.kelasSaatIni || '').trim()).filter(Boolean))
+  );
+  const leggerClassName =
+    uniqueSantriClasses.length > 0
+      ? uniqueSantriClasses.join(' / ')
+      : settings.namaKelas;
+
   // Calculate scores and ranks
   const rankedSantri = santriList
     .map((santri) => {
@@ -86,7 +94,7 @@ export const RaportLegger: React.FC<RaportLeggerProps> = ({
             LEDGER PERKEMBANGAN NILAI SANTRI
           </h2>
           <h3 className="text-xs sm:text-sm font-bold tracking-wider uppercase text-black font-sans mt-1">
-            KELAS {settings.namaKelas} - TA {settings.tahunPelajaran}
+            KELAS {leggerClassName} - TA {settings.tahunPelajaran}
           </h3>
         </div>
 

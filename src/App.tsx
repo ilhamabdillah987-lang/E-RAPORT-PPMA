@@ -769,33 +769,67 @@ export default function App() {
     });
   };
 
-  const handleSaveSantri = (santri: Santri) => {
-    const stampedSantri = stampSantriWithOwner(santri, currentUser, settings.namaKelas);
-    setSantriList((prev) => {
-      const idx = prev.findIndex((s) => s.id === stampedSantri.id);
-      let updated: Santri[];
-      if (idx >= 0) {
-        updated = [...prev];
-        updated[idx] = stampedSantri;
-      } else {
-        updated = [...prev, stampedSantri];
-      }
-      syncSantriToFirestore(updated, currentUser?.email || currentUser?.username).catch(() => {});
-      fetch('/api/santri', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updated),
-      }).catch(() => {});
-
-      // Auto-sync to Google Apps Script Web App database
-      if (isGasAutoSyncEnabled()) {
-        saveSingleSantriToGas(stampedSantri).catch((err) => {
-          console.warn('Google Sheet auto-sync notification:', err);
+  const syncWaliClassFromSantri = (updatedAllSantri: Santri[]) => {
+    if (currentUser?.role !== 'walikelas') return;
+    const ownSantri = filterSantriForUser(updatedAllSantri, currentUser);
+    const uniqueClasses = Array.from(
+      new Set(ownSantri.map((s) => (s.kelasSaatIni || '').trim()).filter(Boolean))
+    );
+    if (uniqueClasses.length === 1) {
+      const detectedClass = uniqueClasses[0];
+      if (detectedClass && detectedClass !== settings.namaKelas) {
+        const waliKey = normalizeOwnerUsername(currentUser) || currentUser.id;
+        setSettings((prev) => {
+          if (prev.namaKelas === detectedClass) return prev;
+          const next = { ...prev, namaKelas: detectedClass };
+          if (waliKey) {
+            try {
+              localStorage.setItem(`alhikmah_settings_wali_${waliKey}`, JSON.stringify(next));
+            } catch (e) {}
+            syncWaliSettingsToFirestore(waliKey, next).catch(() => {});
+          }
+          return next;
         });
       }
+    }
+  };
 
-      return updated;
-    });
+  const handleSaveSantri = (santri: Santri) => {
+    const stampedSantri = stampSantriWithOwner(santri, currentUser, settings.namaKelas);
+    const idx = santriList.findIndex((s) => s.id === stampedSantri.id);
+    const updated =
+      idx >= 0
+        ? santriList.map((s, i) => (i === idx ? stampedSantri : s))
+        : [...santriList, stampedSantri];
+
+    setSantriList(updated);
+    syncSantriToFirestore(updated, currentUser?.email || currentUser?.username).catch(() => {});
+    fetch('/api/santri', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updated),
+    }).catch(() => {});
+
+    // Auto-sync to Google Apps Script Web App database
+    if (isGasAutoSyncEnabled()) {
+      saveSingleSantriToGas(stampedSantri).catch((err) => {
+        console.warn('Google Sheet auto-sync notification:', err);
+      });
+    }
+
+    if (stampedSantri.kelasSaatIni && nilaiMap[stampedSantri.id]) {
+      const existingNilai = nilaiMap[stampedSantri.id];
+      if (existingNilai.kelas !== stampedSantri.kelasSaatIni) {
+        const nextNilaiMap = {
+          ...nilaiMap,
+          [stampedSantri.id]: { ...existingNilai, kelas: stampedSantri.kelasSaatIni },
+        };
+        setNilaiMap(nextNilaiMap);
+        syncNilaiToFirestore(nextNilaiMap, currentUser?.email || currentUser?.username).catch(() => {});
+      }
+    }
+
+    syncWaliClassFromSantri(updated);
   };
 
   const handleDeleteSantri = (id: string) => {
@@ -823,26 +857,26 @@ export default function App() {
   };
 
   const handleImportSantri = (imported: Santri[], mode: 'replace' | 'append' = 'replace') => {
-    setSantriList((prev) => {
-      const merged = mergeImportedSantriForUser(
-        prev,
-        imported,
-        currentUser,
-        mode,
-        settings.namaKelas
-      );
-      syncSantriToFirestore(merged, currentUser?.email || currentUser?.username).catch(() => {});
-      fetch('/api/santri', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(merged),
-      }).catch(() => {});
+    const merged = mergeImportedSantriForUser(
+      santriList,
+      imported,
+      currentUser,
+      mode,
+      settings.namaKelas
+    );
+    setSantriList(merged);
+    syncSantriToFirestore(merged, currentUser?.email || currentUser?.username).catch(() => {});
+    fetch('/api/santri', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(merged),
+    }).catch(() => {});
 
-      if (isGasAutoSyncEnabled()) {
-        syncSantriToGas(merged).catch(() => {});
-      }
-      return merged;
-    });
+    if (isGasAutoSyncEnabled()) {
+      syncSantriToGas(merged).catch(() => {});
+    }
+
+    syncWaliClassFromSantri(merged);
   };
 
   const handleImportNilai = (importedMap: Record<string, NilaiSantri>) => {
@@ -891,20 +925,21 @@ export default function App() {
   };
 
   const handleBatchUpdateSantri = (updatedSubset: Santri[]) => {
-    setSantriList((prev) => {
-      const updatedById = new Map(updatedSubset.map((u) => [u.id, u]));
-      const merged = prev.map((s) => updatedById.get(s.id) || s);
-      syncSantriToFirestore(merged, currentUser?.email || currentUser?.username).catch(() => {});
-      fetch('/api/santri', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(merged),
-      }).catch(() => {});
-      return merged;
-    });
+    const updatedById = new Map(updatedSubset.map((u) => [u.id, u]));
+    const merged = santriList.map((s) => updatedById.get(s.id) || s);
+    setSantriList(merged);
+    syncSantriToFirestore(merged, currentUser?.email || currentUser?.username).catch(() => {});
+    fetch('/api/santri', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(merged),
+    }).catch(() => {});
+    syncWaliClassFromSantri(merged);
   };
 
   const handleSaveSettings = (newSettings: RaportSettings) => {
+    const prevClass = (settings.namaKelas || '').trim();
+    const nextClass = (newSettings.namaKelas || '').trim();
     setSettings(newSettings);
     if (currentUser?.role === 'walikelas') {
       const waliKey = normalizeOwnerUsername(currentUser) || currentUser.id;
@@ -913,6 +948,37 @@ export default function App() {
           localStorage.setItem(`alhikmah_settings_wali_${waliKey}`, JSON.stringify(newSettings));
         } catch (e) {}
         syncWaliSettingsToFirestore(waliKey, newSettings).catch(() => {});
+      }
+
+      if (nextClass && nextClass !== prevClass) {
+        let santriChanged = false;
+        const updatedSantri = santriList.map((s) => {
+          if (!doesSantriBelongToWaliKelas(s, currentUser)) return s;
+          const cur = (s.kelasSaatIni || '').trim();
+          if (!cur || cur.toLowerCase() === prevClass.toLowerCase()) {
+            santriChanged = true;
+            return {
+              ...s,
+              kelasSaatIni: nextClass,
+              diterimaKelas:
+                !s.diterimaKelas || s.diterimaKelas.trim().toLowerCase() === prevClass.toLowerCase()
+                  ? nextClass
+                  : s.diterimaKelas,
+            };
+          }
+          return s;
+        });
+        if (santriChanged) {
+          setSantriList(updatedSantri);
+          syncSantriToFirestore(updatedSantri, currentUser?.email || currentUser?.username).catch(
+            () => {}
+          );
+          fetch('/api/santri', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(updatedSantri),
+          }).catch(() => {});
+        }
       }
     } else {
       syncSettingsToFirestore(newSettings, currentUser?.email || currentUser?.username).catch(
@@ -1427,7 +1493,7 @@ export default function App() {
                 {currentUser.role === 'admin'
                   ? 'Administrator'
                   : currentUser.role === 'walikelas'
-                  ? `Wali Kelas · ${currentUser.email || currentUser.username} (${currentUser.kelasAkses || currentUser.assignedClass || settings.namaKelas})`
+                  ? `Wali Kelas · ${currentUser.email || currentUser.username} (${settings.namaKelas || currentUser.kelasAkses || currentUser.assignedClass})`
                   : `Guru Pengajar · ${currentUser.email || currentUser.username}`}
               </span>
             </div>

@@ -64,7 +64,7 @@ export const RaportCover: React.FC<RaportCoverProps> = ({ santri, settings }) =>
               TINGKAT KELAS
             </p>
             <p className="text-sm font-bold text-slate-800 uppercase">
-              {settings.namaKelas || santri.kelasSaatIni}
+              {santri.kelasSaatIni || settings.namaKelas}
             </p>
           </div>
         </div>

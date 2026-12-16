@@ -109,7 +109,7 @@ export const RaportIdentitas: React.FC<RaportIdentitasProps> = ({ santri, settin
           <div className="flex items-start pl-7">
             <span className="w-60 shrink-0">Di kelas</span>
             <span className="w-4 shrink-0">:</span>
-            <span className="flex-1 font-semibold">{santri.diterimaKelas || settings.namaKelas}</span>
+            <span className="flex-1 font-semibold">{santri.diterimaKelas || santri.kelasSaatIni || settings.namaKelas}</span>
           </div>
           <div className="flex items-start pl-7">
             <span className="w-60 shrink-0">Pada tanggal</span>
