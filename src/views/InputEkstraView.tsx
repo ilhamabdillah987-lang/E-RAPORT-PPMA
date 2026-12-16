@@ -196,9 +196,40 @@ export const InputEkstraView: React.FC<InputEkstraViewProps> = ({
     );
   }, [classSantriList, searchQuery]);
 
+  const ownerKey = (currentUser?.username || currentUser?.id || 'default').trim().toLowerCase();
+  const templateStorageKey = `alhikmah_ekstra_template_${ownerKey}`;
+  const draftsStorageKey = `alhikmah_ekstra_drafts_${ownerKey}`;
+
+  const initialPendingDrafts = useMemo(() => {
+    try {
+      const raw = localStorage.getItem(draftsStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return parsed as Record<string, EkstrakurikulerItem[]>;
+        }
+      }
+    } catch (e) {}
+    return {};
+  }, [draftsStorageKey]);
+
   // Draft map keyed by santri.id
-  const [drafts, setDrafts] = useState<Record<string, EkstrakurikulerItem[]>>({});
-  const [dirtyIds, setDirtyIds] = useState<Record<string, boolean>>({});
+  const [drafts, setDrafts] = useState<Record<string, EkstrakurikulerItem[]>>(() => {
+    const initial: Record<string, EkstrakurikulerItem[]> = {};
+    santriList.forEach((s) => {
+      initial[s.id] = initialPendingDrafts[s.id]
+        ? cloneItems(initialPendingDrafts[s.id])
+        : cloneItems(nilaiMap[s.id]?.ekstrakurikuler);
+    });
+    return initial;
+  });
+  const [dirtyIds, setDirtyIds] = useState<Record<string, boolean>>(() => {
+    const flags: Record<string, boolean> = {};
+    Object.keys(initialPendingDrafts).forEach((id) => {
+      flags[id] = true;
+    });
+    return flags;
+  });
 
   useEffect(() => {
     setDrafts((prev) => {
@@ -212,14 +243,42 @@ export const InputEkstraView: React.FC<InputEkstraViewProps> = ({
     });
   }, [santriList, nilaiMap]);
 
-  // Bulk template builder state
-  const [bulkItems, setBulkItems] = useState<EkstrakurikulerItem[]>([
-    {
-      id: makeEkstraId('tpl'),
-      kegiatan: 'Pramuka',
-      keterangan: 'Baik — Mengikuti kegiatan dengan tertib dan antusias.',
-    },
-  ]);
+  useEffect(() => {
+    try {
+      const pending: Record<string, EkstrakurikulerItem[]> = {};
+      Object.keys(dirtyIds).forEach((id) => {
+        if (dirtyIds[id] && drafts[id]) {
+          pending[id] = drafts[id];
+        }
+      });
+      if (Object.keys(pending).length > 0) {
+        localStorage.setItem(draftsStorageKey, JSON.stringify(pending));
+      } else {
+        localStorage.removeItem(draftsStorageKey);
+      }
+    } catch (e) {}
+  }, [drafts, dirtyIds, draftsStorageKey]);
+
+  // Bulk template builder state (persisted per Wali Kelas)
+  const [bulkItems, setBulkItems] = useState<EkstrakurikulerItem[]>(() => {
+    try {
+      const raw = localStorage.getItem(templateStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return cloneItems(parsed);
+        }
+      }
+    } catch (e) {}
+    return [{ id: makeEkstraId('tpl'), kegiatan: '', keterangan: '' }];
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(templateStorageKey, JSON.stringify(bulkItems));
+    } catch (e) {}
+  }, [bulkItems, templateStorageKey]);
+
   const [bulkApplyStrategy, setBulkApplyStrategy] = useState<'merge' | 'replace'>('merge');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 

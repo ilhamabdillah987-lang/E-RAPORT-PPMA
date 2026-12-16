@@ -194,9 +194,45 @@ export const InputSikapView: React.FC<InputSikapViewProps> = ({
     );
   }, [classSantriList, searchQuery]);
 
+  const ownerKey = (currentUser?.username || currentUser?.id || 'default').trim().toLowerCase();
+  const templateStorageKey = `alhikmah_sikap_template_${ownerKey}`;
+  const draftsStorageKey = `alhikmah_sikap_drafts_${ownerKey}`;
+
+  // Load any unsaved drafts kept across page switches
+  const initialPendingDrafts = useMemo(() => {
+    try {
+      const raw = localStorage.getItem(draftsStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed as Record<string, SikapDraft>;
+      }
+    } catch (e) {}
+    return {};
+  }, [draftsStorageKey]);
+
   // Draft map keyed by santri.id for seamless bulk & single editing
-  const [drafts, setDrafts] = useState<Record<string, SikapDraft>>({});
-  const [dirtyIds, setDirtyIds] = useState<Record<string, boolean>>({});
+  const [drafts, setDrafts] = useState<Record<string, SikapDraft>>(() => {
+    const initial: Record<string, SikapDraft> = {};
+    santriList.forEach((s) => {
+      if (initialPendingDrafts[s.id]) {
+        initial[s.id] = initialPendingDrafts[s.id];
+      } else {
+        const savedSikap = nilaiMap[s.id]?.sikap;
+        initial[s.id] = {
+          spiritual: cleanSikapText(savedSikap?.spiritual),
+          sosial: cleanSikapText(savedSikap?.sosial),
+        };
+      }
+    });
+    return initial;
+  });
+  const [dirtyIds, setDirtyIds] = useState<Record<string, boolean>>(() => {
+    const flags: Record<string, boolean> = {};
+    Object.keys(initialPendingDrafts).forEach((id) => {
+      flags[id] = true;
+    });
+    return flags;
+  });
 
   // Sync incoming nilaiMap changes for rows that aren't currently dirty
   useEffect(() => {
@@ -215,9 +251,58 @@ export const InputSikapView: React.FC<InputSikapViewProps> = ({
     });
   }, [santriList, nilaiMap]);
 
-  // Bulk template state
-  const [bulkSpiritual, setBulkSpiritual] = useState<string>(SIKAP_PRESETS[0].spiritual);
-  const [bulkSosial, setBulkSosial] = useState<string>(SIKAP_PRESETS[0].sosial);
+  // Persist pending unsaved student drafts across menu/page switches
+  useEffect(() => {
+    try {
+      const pending: Record<string, SikapDraft> = {};
+      Object.keys(dirtyIds).forEach((id) => {
+        if (dirtyIds[id] && drafts[id]) {
+          pending[id] = drafts[id];
+        }
+      });
+      if (Object.keys(pending).length > 0) {
+        localStorage.setItem(draftsStorageKey, JSON.stringify(pending));
+      } else {
+        localStorage.removeItem(draftsStorageKey);
+      }
+    } catch (e) {}
+  }, [drafts, dirtyIds, draftsStorageKey]);
+
+  // Bulk template state (persisted per Wali Kelas so user edits NEVER revert to default presets)
+  const [bulkSpiritual, setBulkSpiritual] = useState<string>(() => {
+    try {
+      const raw = localStorage.getItem(templateStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.spiritual === 'string') {
+          return parsed.spiritual;
+        }
+      }
+    } catch (e) {}
+    return '';
+  });
+  const [bulkSosial, setBulkSosial] = useState<string>(() => {
+    try {
+      const raw = localStorage.getItem(templateStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.sosial === 'string') {
+          return parsed.sosial;
+        }
+      }
+    } catch (e) {}
+    return '';
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        templateStorageKey,
+        JSON.stringify({ spiritual: bulkSpiritual, sosial: bulkSosial })
+      );
+    } catch (e) {}
+  }, [bulkSpiritual, bulkSosial, templateStorageKey]);
+
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   // Keep selectedIds valid

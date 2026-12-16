@@ -198,7 +198,7 @@ export const RaportIdentitas: React.FC<RaportIdentitasProps> = ({ santri, settin
       </div>
 
       {/* Bottom Footer: Photo Box & Signature */}
-      <div className="mt-6 pt-3 flex justify-between items-end">
+      <div className="mt-4 pt-2 flex justify-between items-end">
         {/* Pas Foto 3x4 */}
         <div className="w-24 h-32 border-2 border-black flex flex-col items-center justify-center p-1 bg-white">
           {santri.fotoUrl ? (
@@ -215,10 +215,10 @@ export const RaportIdentitas: React.FC<RaportIdentitasProps> = ({ santri, settin
           <p className="font-semibold">
             {settings.kotaCetak || 'Tangerang'}, {settings.tanggalCetak || '20 Desember 2025'}
           </p>
-          <p className="font-bold tracking-wide uppercase mt-1">
+          <p className="font-bold tracking-wide uppercase mt-0.5">
             KEPALA KEPESANTRENAN,
           </p>
-          <div className="h-20 flex flex-col justify-end items-center">
+          <div className="h-28 sm:h-32 print:h-28 flex flex-col justify-end items-center">
             {settings.namaKepalaKepesantrenan ? (
               <p className="font-extrabold underline decoration-1 underline-offset-4 text-sm sm:text-base">
                 {settings.namaKepalaKepesantrenan}

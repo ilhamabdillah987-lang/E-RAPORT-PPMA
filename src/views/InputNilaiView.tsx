@@ -240,8 +240,8 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
         tahunPelajaran: settings.tahunPelajaran,
         akademik: {},
         sikap: {
-          spiritual: 'Tulis deskripsi sikap spiritual...',
-          sosial: 'Tulis deskripsi sikap sosial...',
+          spiritual: '',
+          sosial: '',
         },
         ekstrakurikuler: [],
         kehadiran: { sakit: 0, izin: 0, tanpaKeterangan: 0 },
