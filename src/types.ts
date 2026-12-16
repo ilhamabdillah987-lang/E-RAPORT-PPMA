@@ -62,6 +62,7 @@ export interface Santri {
   waliKelasId?: string;
   waliKelasUsername?: string;
   uploadedBy?: string;
+  updatedAt?: string;
 }
 
 export interface MataPelajaran {
@@ -128,6 +129,8 @@ export interface RaportSettings {
   tanggalKenaikan?: string;
   logoUrl: string;
   customLogoByWali?: boolean;
+  waliCustomized?: boolean;
+  updatedAt?: string;
   googleSheetWebAppUrl?: string;
   googleSpreadsheetId?: string;
   lastGoogleSheetSync?: string;

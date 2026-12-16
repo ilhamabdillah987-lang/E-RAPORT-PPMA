@@ -6,6 +6,7 @@ import { Save, CheckCircle2, Settings as SettingsIcon, Calendar, User, Building,
 interface SettingRaportViewProps {
   settings: RaportSettings;
   users?: AppUser[];
+  currentUser?: AppUser | null;
   onSaveSettings: (newSettings: RaportSettings) => void;
   onNavigateToUserManagement?: () => void;
   onNavigateToUploadLogo?: () => void;
@@ -14,15 +15,56 @@ interface SettingRaportViewProps {
 export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
   settings,
   users = [],
+  currentUser,
   onSaveSettings,
   onNavigateToUploadLogo,
 }) => {
-  const [formData, setFormData] = useState<RaportSettings>({ ...settings });
+  const ownerKey = (currentUser?.username || currentUser?.id || 'default').trim().toLowerCase();
+  const draftStorageKey = `alhikmah_setting_draft_${ownerKey}`;
+
+  const [isDirty, setIsDirty] = useState<boolean>(() => {
+    try {
+      return Boolean(localStorage.getItem(draftStorageKey));
+    } catch (e) {
+      return false;
+    }
+  });
+
+  const [formData, setFormData] = useState<RaportSettings>(() => {
+    try {
+      const raw = localStorage.getItem(draftStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return { ...settings, ...parsed };
+        }
+      }
+    } catch (e) {}
+    return { ...settings };
+  });
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    setFormData({ ...settings });
-  }, [settings]);
+    if (!isDirty) {
+      setFormData({ ...settings });
+    } else {
+      // Keep logoUrl synced if updated via UploadLogoView
+      setFormData((prev) =>
+        prev.logoUrl !== settings.logoUrl ? { ...prev, logoUrl: settings.logoUrl } : prev
+      );
+    }
+  }, [settings, isDirty]);
+
+  const updateFormField = (updater: React.SetStateAction<RaportSettings>) => {
+    setFormData((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      try {
+        localStorage.setItem(draftStorageKey, JSON.stringify(next));
+      } catch (e) {}
+      return next;
+    });
+    setIsDirty(true);
+  };
 
   const walikelasUsers = users.filter((u) => u.role === 'walikelas');
 
@@ -32,7 +74,7 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
 
     const found = walikelasUsers.find((u) => u.username === selectedUsername);
     if (found) {
-      setFormData((prev) => ({
+      updateFormField((prev) => ({
         ...prev,
         namaWaliKelas: found.namaLengkap || found.fullName,
         nipWaliKelas: found.nip || prev.nipWaliKelas || '',
@@ -44,6 +86,10 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onSaveSettings(formData);
+    setIsDirty(false);
+    try {
+      localStorage.removeItem(draftStorageKey);
+    } catch (e) {}
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);
   };
@@ -91,7 +137,7 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
                 list="settingKelasList"
                 required
                 value={formData.namaKelas}
-                onChange={(e) => setFormData({ ...formData, namaKelas: e.target.value })}
+                onChange={(e) => updateFormField({ ...formData, namaKelas: e.target.value })}
                 placeholder="e.g. 7 SMP / 7 MTS PUTRA & PUTRI"
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:ring-2 focus:ring-emerald-600 focus:bg-white uppercase"
               />
@@ -116,7 +162,7 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
                   type="text"
                   required
                   value={formData.tanggalCetak}
-                  onChange={(e) => setFormData({ ...formData, tanggalCetak: e.target.value })}
+                  onChange={(e) => updateFormField({ ...formData, tanggalCetak: e.target.value })}
                   placeholder="e.g. 20 Desember 2025"
                   className="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:ring-2 focus:ring-emerald-600 focus:bg-white"
                 />
@@ -167,7 +213,7 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
                     type="text"
                     required
                     value={formData.namaWaliKelas}
-                    onChange={(e) => setFormData({ ...formData, namaWaliKelas: e.target.value })}
+                    onChange={(e) => updateFormField({ ...formData, namaWaliKelas: e.target.value })}
                     placeholder="Masukkan nama lengkap & gelar wali kelas"
                     className="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:ring-2 focus:ring-emerald-600 focus:bg-white"
                   />
@@ -184,7 +230,7 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
                 <input
                   type="text"
                   value={formData.nipWaliKelas}
-                  onChange={(e) => setFormData({ ...formData, nipWaliKelas: e.target.value })}
+                  onChange={(e) => updateFormField({ ...formData, nipWaliKelas: e.target.value })}
                   placeholder="Nomor Induk Pegawai / NIY (opsional)"
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900 focus:ring-2 focus:ring-emerald-600 focus:bg-white"
                 />
@@ -203,7 +249,7 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
                   required
                   value={formData.namaKepalaKepesantrenan}
                   onChange={(e) =>
-                    setFormData({ ...formData, namaKepalaKepesantrenan: e.target.value })
+                    updateFormField({ ...formData, namaKepalaKepesantrenan: e.target.value })
                   }
                   placeholder="Masukkan nama kepala kepesantrenan"
                   className="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:ring-2 focus:ring-emerald-600 focus:bg-white"
@@ -225,7 +271,7 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
                   type="text"
                   required
                   value={formData.tanggalKenaikanKelulusan}
-                  onChange={(e) => setFormData({ ...formData, tanggalKenaikanKelulusan: e.target.value })}
+                  onChange={(e) => updateFormField({ ...formData, tanggalKenaikanKelulusan: e.target.value })}
                   placeholder="e.g. 25 Juni 2026"
                   className="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:ring-2 focus:ring-emerald-600 focus:bg-white"
                 />
@@ -252,7 +298,7 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
               <input
                 type="text"
                 value={formData.namaYayasan}
-                onChange={(e) => setFormData({ ...formData, namaYayasan: e.target.value })}
+                onChange={(e) => updateFormField({ ...formData, namaYayasan: e.target.value })}
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold"
               />
             </div>
@@ -264,7 +310,7 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
               <input
                 type="text"
                 value={formData.namaPesantren}
-                onChange={(e) => setFormData({ ...formData, namaPesantren: e.target.value })}
+                onChange={(e) => updateFormField({ ...formData, namaPesantren: e.target.value })}
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold"
               />
             </div>
@@ -276,7 +322,7 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
               <input
                 type="text"
                 value={formData.alamatPesantren}
-                onChange={(e) => setFormData({ ...formData, alamatPesantren: e.target.value })}
+                onChange={(e) => updateFormField({ ...formData, alamatPesantren: e.target.value })}
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium"
               />
             </div>
@@ -288,7 +334,7 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
               <select
                 value={formData.semester}
                 onChange={(e) =>
-                  setFormData({ ...formData, semester: e.target.value as 'GANJIL' | 'GENAP' })
+                  updateFormField({ ...formData, semester: e.target.value as 'GANJIL' | 'GENAP' })
                 }
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold"
               >
@@ -304,7 +350,7 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
               <input
                 type="text"
                 value={formData.tahunPelajaran}
-                onChange={(e) => setFormData({ ...formData, tahunPelajaran: e.target.value })}
+                onChange={(e) => updateFormField({ ...formData, tahunPelajaran: e.target.value })}
                 placeholder="2025/2026"
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold"
               />
@@ -317,7 +363,7 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
               <input
                 type="text"
                 value={formData.kotaCetak}
-                onChange={(e) => setFormData({ ...formData, kotaCetak: e.target.value })}
+                onChange={(e) => updateFormField({ ...formData, kotaCetak: e.target.value })}
                 placeholder="Tangerang"
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold"
               />

@@ -118,8 +118,26 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
     return counts;
   }, [santriList, settings.namaKelas]);
 
-  // Selected Class State (Prioritizes classes that actually have inputted santri)
+  const ownerKey = (currentUser?.username || currentUser?.id || 'default').trim().toLowerCase();
+  const uiStorageKey = `alhikmah_inputnilai_ui_${ownerKey}`;
+  const draftsStorageKey = `alhikmah_inputnilai_drafts_${ownerKey}`;
+
+  const savedUiState = useMemo(() => {
+    try {
+      const raw = localStorage.getItem(uiStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch (e) {}
+    return {};
+  }, [uiStorageKey]);
+
+  // Selected Class State (Prioritizes saved selection or classes that actually have inputted santri)
   const [selectedClass, setSelectedClass] = useState<string>(() => {
+    if (typeof savedUiState.selectedClass === 'string' && savedUiState.selectedClass.trim()) {
+      return savedUiState.selectedClass.trim();
+    }
     const preferred = [
       settings.namaKelas,
       currentUser?.kelasAkses,
@@ -204,30 +222,59 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
   }, [isGuru, currentUser, mapelList]);
 
   // Single-student state based on displayedSantriList
-  const [selectedSantriId, setSelectedSantriId] = useState<string>(
-    displayedSantriList[0]?.id || ''
-  );
-  const [activeTab, setActiveTab] = useState<'akademik' | 'sikap' | 'ekstra' | 'kehadiran'>('akademik');
+  const [selectedSantriId, setSelectedSantriId] = useState<string>(() => {
+    if (
+      typeof savedUiState.selectedSantriId === 'string' &&
+      displayedSantriList.some((s) => s.id === savedUiState.selectedSantriId)
+    ) {
+      return savedUiState.selectedSantriId;
+    }
+    return displayedSantriList[0]?.id || '';
+  });
+  const [activeTab, setActiveTab] = useState<'akademik' | 'sikap' | 'ekstra' | 'kehadiran'>(() => {
+    const t = savedUiState.activeTab;
+    if (t === 'akademik' || t === 'sikap' || t === 'ekstra' || t === 'kehadiran') return t;
+    return 'akademik';
+  });
   const [toastMessage, setToastMessage] = useState<string>('');
 
-  // Keep selectedSantriId synced when class changes
+  // Persist UI selection across reloads
   useEffect(() => {
-    if (displayedSantriList.length > 0) {
-      if (!displayedSantriList.some((s) => s.id === selectedSantriId)) {
-        const nextId = displayedSantriList[0].id;
-        setSelectedSantriId(nextId);
-        setFormNilai(getInitialNilai(nextId));
-      }
-    } else {
-      setSelectedSantriId('');
-    }
-  }, [displayedSantriList]);
+    try {
+      localStorage.setItem(
+        uiStorageKey,
+        JSON.stringify({ selectedClass, selectedSantriId, activeTab })
+      );
+    } catch (e) {}
+  }, [selectedClass, selectedSantriId, activeTab, uiStorageKey]);
 
-  const currentSantri =
-    displayedSantriList.find((s) => s.id === selectedSantriId) || displayedSantriList[0];
+  // Unsaved drafts persisted across reloads & menu switches
+  const [pendingDrafts, setPendingDrafts] = useState<Record<string, NilaiSantri>>(() => {
+    try {
+      const raw = localStorage.getItem(draftsStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed as Record<string, NilaiSantri>;
+      }
+    } catch (e) {}
+    return {};
+  });
+
+  useEffect(() => {
+    try {
+      if (Object.keys(pendingDrafts).length > 0) {
+        localStorage.setItem(draftsStorageKey, JSON.stringify(pendingDrafts));
+      } else {
+        localStorage.removeItem(draftsStorageKey);
+      }
+    } catch (e) {}
+  }, [pendingDrafts, draftsStorageKey]);
 
   // Helper to build default empty NilaiSantri
   const getInitialNilai = (sId: string): NilaiSantri => {
+    if (sId && pendingDrafts[sId]) {
+      return pendingDrafts[sId];
+    }
     const santriObj = santriList.find((s) => s.id === sId);
     return (
       nilaiMap[sId] || {
@@ -250,9 +297,52 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
     );
   };
 
+  // Keep selectedSantriId synced when class changes
+  useEffect(() => {
+    if (displayedSantriList.length > 0) {
+      if (!displayedSantriList.some((s) => s.id === selectedSantriId)) {
+        const nextId = displayedSantriList[0].id;
+        setSelectedSantriId(nextId);
+        setFormNilai(getInitialNilai(nextId));
+      }
+    } else {
+      setSelectedSantriId('');
+    }
+  }, [displayedSantriList]);
+
+  const currentSantri =
+    displayedSantriList.find((s) => s.id === selectedSantriId) || displayedSantriList[0];
+
   const [formNilai, setFormNilai] = useState<NilaiSantri>(() =>
     getInitialNilai(currentSantri?.id || '')
   );
+
+  // Sync incoming nilaiMap (from Firestore / server / other views) when current student has NO unsaved local draft
+  useEffect(() => {
+    const activeId = currentSantri?.id;
+    if (!activeId) return;
+    if (pendingDrafts[activeId]) return;
+    if (nilaiMap[activeId]) {
+      setFormNilai(nilaiMap[activeId]);
+    } else if (formNilai.santriId !== activeId) {
+      setFormNilai(getInitialNilai(activeId));
+    }
+  }, [nilaiMap, currentSantri?.id]);
+
+  // Wrapper to update formNilai AND record unsaved draft in localStorage immediately
+  const updateFormNilai = (updater: React.SetStateAction<NilaiSantri>) => {
+    setFormNilai((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      const targetId = next.santriId || currentSantri?.id;
+      if (targetId) {
+        setPendingDrafts((dPrev) => ({
+          ...dPrev,
+          [targetId]: { ...next, santriId: targetId },
+        }));
+      }
+      return next;
+    });
+  };
 
   // Sync data handler from Wali Kelas
   const handleSyncData = async () => {
@@ -305,7 +395,7 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
       }
     }
 
-    setFormNilai((prev) => {
+    updateFormNilai((prev) => {
       const existing = prev.akademik[mapelId] || {
         tulis: { skor: 0, huruf: '-' },
         lisan: { skor: 0, huruf: '-' },
@@ -334,14 +424,14 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
       kegiatan: '',
       keterangan: 'Aktif mengikuti kegiatan dengan baik dan bersemangat.',
     };
-    setFormNilai((prev) => ({
+    updateFormNilai((prev) => ({
       ...prev,
       ekstrakurikuler: [...prev.ekstrakurikuler, newItem],
     }));
   };
 
   const handleRemoveEkstra = (id: string) => {
-    setFormNilai((prev) => ({
+    updateFormNilai((prev) => ({
       ...prev,
       ekstrakurikuler: prev.ekstrakurikuler.filter((e) => e.id !== id),
     }));
@@ -370,6 +460,11 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
     };
 
     onSaveNilai(merged);
+    setPendingDrafts((prev) => {
+      const next = { ...prev };
+      delete next[currentSantri.id];
+      return next;
+    });
     setToastMessage(`Nilai untuk santri "${currentSantri.namaLengkap}" berhasil disimpan!`);
     setTimeout(() => setToastMessage(''), 3500);
   };
@@ -1126,7 +1221,7 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                     rows={4}
                     value={formNilai.sikap?.spiritual || ''}
                     onChange={(e) =>
-                      setFormNilai((prev) => ({
+                      updateFormNilai((prev) => ({
                         ...prev,
                         sikap: { ...prev.sikap, spiritual: e.target.value },
                       }))
@@ -1144,7 +1239,7 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                     rows={4}
                     value={formNilai.sikap?.sosial || ''}
                     onChange={(e) =>
-                      setFormNilai((prev) => ({
+                      updateFormNilai((prev) => ({
                         ...prev,
                         sikap: { ...prev.sikap, sosial: e.target.value },
                       }))
@@ -1194,7 +1289,7 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                         value={item.kegiatan}
                         onChange={(e) => {
                           const val = e.target.value;
-                          setFormNilai((prev) => ({
+                          updateFormNilai((prev) => ({
                             ...prev,
                             ekstrakurikuler: prev.ekstrakurikuler.map((ek) =>
                               ek.id === item.id ? { ...ek, kegiatan: val } : ek
@@ -1209,7 +1304,7 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                         value={item.keterangan}
                         onChange={(e) => {
                           const val = e.target.value;
-                          setFormNilai((prev) => ({
+                          updateFormNilai((prev) => ({
                             ...prev,
                             ekstrakurikuler: prev.ekstrakurikuler.map((ek) =>
                               ek.id === item.id ? { ...ek, keterangan: val } : ek
@@ -1252,7 +1347,7 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                     min="0"
                     value={formNilai.kehadiran?.sakit ?? 0}
                     onChange={(e) =>
-                      setFormNilai((prev) => ({
+                      updateFormNilai((prev) => ({
                         ...prev,
                         kehadiran: {
                           ...prev.kehadiran,
@@ -1273,7 +1368,7 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                     min="0"
                     value={formNilai.kehadiran?.izin ?? 0}
                     onChange={(e) =>
-                      setFormNilai((prev) => ({
+                      updateFormNilai((prev) => ({
                         ...prev,
                         kehadiran: {
                           ...prev.kehadiran,
@@ -1294,7 +1389,7 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                     min="0"
                     value={formNilai.kehadiran?.tanpaKeterangan ?? 0}
                     onChange={(e) =>
-                      setFormNilai((prev) => ({
+                      updateFormNilai((prev) => ({
                         ...prev,
                         kehadiran: {
                           ...prev.kehadiran,

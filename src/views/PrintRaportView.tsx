@@ -13,6 +13,7 @@ interface PrintRaportViewProps {
   settings: RaportSettings;
   mapelList: MataPelajaran[];
   nilaiMap: Record<string, NilaiSantri>;
+  currentUser?: { id?: string; username?: string } | null;
 }
 
 export const PrintRaportView: React.FC<PrintRaportViewProps> = ({
@@ -20,9 +21,28 @@ export const PrintRaportView: React.FC<PrintRaportViewProps> = ({
   settings,
   mapelList,
   nilaiMap,
+  currentUser,
 }) => {
-  const [selectedTarget, setSelectedTarget] = useState<'single' | 'all'>('single');
-  const [selectedSantriId, setSelectedSantriId] = useState<string>(santriList[0]?.id || '');
+  const ownerKey = (currentUser?.username || currentUser?.id || 'default').trim().toLowerCase();
+  const printStorageKey = `alhikmah_print_opts_${ownerKey}`;
+
+  const savedPrintState = (() => {
+    try {
+      const raw = localStorage.getItem(printStorageKey);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return null;
+  })();
+
+  const [selectedTarget, setSelectedTarget] = useState<'single' | 'all'>(
+    savedPrintState?.selectedTarget === 'all' ? 'all' : 'single'
+  );
+  const [selectedSantriId, setSelectedSantriId] = useState<string>(
+    savedPrintState?.selectedSantriId &&
+      santriList.some((s) => s.id === savedPrintState.selectedSantriId)
+      ? savedPrintState.selectedSantriId
+      : santriList[0]?.id || ''
+  );
   const [zoomScale, setZoomScale] = useState<number>(0.85);
 
   useEffect(() => {
@@ -31,14 +51,35 @@ export const PrintRaportView: React.FC<PrintRaportViewProps> = ({
     }
   }, [santriList, selectedSantriId]);
 
-  const [printOptions, setPrintOptions] = useState<PrintOptions>({
-    cover: true,
-    identitas: true,
-    akademik: true,
-    sikap: true,
-    ekstraAbsensi: true,
-    legger: false,
+  const [printOptions, setPrintOptions] = useState<PrintOptions>(() => {
+    if (savedPrintState?.printOptions && typeof savedPrintState.printOptions === 'object') {
+      return {
+        cover: Boolean(savedPrintState.printOptions.cover ?? true),
+        identitas: Boolean(savedPrintState.printOptions.identitas ?? true),
+        akademik: Boolean(savedPrintState.printOptions.akademik ?? true),
+        sikap: Boolean(savedPrintState.printOptions.sikap ?? true),
+        ekstraAbsensi: Boolean(savedPrintState.printOptions.ekstraAbsensi ?? true),
+        legger: Boolean(savedPrintState.printOptions.legger ?? false),
+      };
+    }
+    return {
+      cover: true,
+      identitas: true,
+      akademik: true,
+      sikap: true,
+      ekstraAbsensi: true,
+      legger: false,
+    };
   });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        printStorageKey,
+        JSON.stringify({ selectedTarget, selectedSantriId, printOptions })
+      );
+    } catch (e) {}
+  }, [selectedTarget, selectedSantriId, printOptions, printStorageKey]);
 
   const toggleOption = (key: keyof PrintOptions) => {
     setPrintOptions((prev: PrintOptions) => ({ ...prev, [key]: !prev[key] }));

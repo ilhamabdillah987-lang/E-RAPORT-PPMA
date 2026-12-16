@@ -90,7 +90,22 @@ export const InputEkstraView: React.FC<InputEkstraViewProps> = ({
   onSaveNilai,
   onBatchSaveNilai,
 }) => {
-  const [mode, setMode] = useState<'masal' | 'satuan'>('masal');
+  const ownerKey = (currentUser?.username || currentUser?.id || 'default').trim().toLowerCase();
+  const uiStorageKey = `alhikmah_ekstra_ui_${ownerKey}`;
+  const templateStorageKey = `alhikmah_ekstra_template_${ownerKey}`;
+  const draftsStorageKey = `alhikmah_ekstra_drafts_${ownerKey}`;
+
+  const savedUi = useMemo(() => {
+    try {
+      const raw = localStorage.getItem(uiStorageKey);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return null;
+  }, [uiStorageKey]);
+
+  const [mode, setMode] = useState<'masal' | 'satuan'>(
+    savedUi?.mode === 'satuan' ? 'satuan' : 'masal'
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [toastMessage, setToastMessage] = useState<string>('');
 
@@ -131,6 +146,9 @@ export const InputEkstraView: React.FC<InputEkstraViewProps> = ({
   }, [santriList, settings.namaKelas]);
 
   const [selectedClass, setSelectedClass] = useState<string>(() => {
+    if (typeof savedUi?.selectedClass === 'string' && savedUi.selectedClass.trim()) {
+      return savedUi.selectedClass.trim();
+    }
     if (santriList.length > 0) {
       const preferred = [
         settings.namaKelas,
@@ -196,9 +214,7 @@ export const InputEkstraView: React.FC<InputEkstraViewProps> = ({
     );
   }, [classSantriList, searchQuery]);
 
-  const ownerKey = (currentUser?.username || currentUser?.id || 'default').trim().toLowerCase();
-  const templateStorageKey = `alhikmah_ekstra_template_${ownerKey}`;
-  const draftsStorageKey = `alhikmah_ekstra_drafts_${ownerKey}`;
+  // Template and draft keys initialized above for ownerKey
 
   const initialPendingDrafts = useMemo(() => {
     try {
@@ -288,9 +304,24 @@ export const InputEkstraView: React.FC<InputEkstraViewProps> = ({
   }, [classSantriList]);
 
   // Single-student mode state
-  const [selectedSantriId, setSelectedSantriId] = useState<string>(
-    classSantriList[0]?.id || ''
-  );
+  const [selectedSantriId, setSelectedSantriId] = useState<string>(() => {
+    if (
+      typeof savedUi?.selectedSantriId === 'string' &&
+      classSantriList.some((s) => s.id === savedUi.selectedSantriId)
+    ) {
+      return savedUi.selectedSantriId;
+    }
+    return classSantriList[0]?.id || '';
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        uiStorageKey,
+        JSON.stringify({ mode, selectedClass, selectedSantriId })
+      );
+    } catch (e) {}
+  }, [mode, selectedClass, selectedSantriId, uiStorageKey]);
 
   useEffect(() => {
     if (classSantriList.length > 0) {
