@@ -94,19 +94,6 @@ export const IdentitasSantriView: React.FC<IdentitasSantriViewProps> = ({
     }, 4500);
   };
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (reader.result) {
-          setFormData((prev) => ({ ...prev, fotoUrl: reader.result as string }));
-        }
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
   const filtered = santriList.filter(
     (s) =>
       s.namaLengkap.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -656,48 +643,11 @@ export const IdentitasSantriView: React.FC<IdentitasSantriViewProps> = ({
                 </div>
               </div>
 
-              {/* Bagian 3: Foto & Status Santri */}
+              {/* Bagian 3: Status & Kelas Santri */}
               <div className="space-y-4">
                 <h4 className="font-extrabold text-slate-800 uppercase tracking-wider border-b pb-1 text-[11px] text-emerald-800">
-                  III. Foto Pas Santri & Status
+                  III. Status & Kelas Santri
                 </h4>
-
-                <div className="flex flex-col sm:flex-row items-center gap-4">
-                  <div className="w-24 h-32 border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
-                    {formData.fotoUrl ? (
-                      <img
-                        src={formData.fotoUrl}
-                        alt="Preview"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <span className="text-[10px] text-slate-400 font-bold text-center">
-                        PAS FOTO<br />3 X 4 CM
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex-1 space-y-2">
-                    <label className="block font-bold text-slate-700">
-                      Upload Foto Santri (3x4)
-                    </label>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handlePhotoUpload}
-                      className="text-xs file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-100 file:text-emerald-800 hover:file:bg-emerald-200 cursor-pointer"
-                    />
-                    {formData.fotoUrl && (
-                      <button
-                        type="button"
-                        onClick={() => setFormData({ ...formData, fotoUrl: '' })}
-                        className="text-[11px] text-rose-600 font-bold block hover:underline"
-                      >
-                        Hapus Foto
-                      </button>
-                    )}
-                  </div>
-                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>

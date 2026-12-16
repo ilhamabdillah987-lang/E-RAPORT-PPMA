@@ -1166,7 +1166,7 @@ export default function App() {
             id: 'identitas-santri' as const,
             label: 'Input Identitas Santri',
             icon: Users,
-            desc: 'Data 17 Poin Santri & Foto',
+            desc: 'Data 17 Poin Identitas Santri',
           },
           {
             id: 'push-santri' as const,
