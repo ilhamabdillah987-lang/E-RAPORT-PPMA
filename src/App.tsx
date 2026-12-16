@@ -20,6 +20,7 @@ import {
 } from './data/defaultData';
 import { LoginView } from './views/LoginView';
 import { InputNilaiView } from './views/InputNilaiView';
+import { InputSikapView } from './views/InputSikapView';
 import { IdentitasSantriView } from './views/IdentitasSantriView';
 import { ImportExportView } from './views/ImportExportView';
 import { PrintRaportView } from './views/PrintRaportView';
@@ -82,6 +83,7 @@ import {
   Send,
   PanelLeftClose,
   PanelLeftOpen,
+  Heart,
 } from 'lucide-react';
 
 function normalizeMapelList(items: MataPelajaran[]): { list: MataPelajaran[]; changed: boolean } {
@@ -284,6 +286,7 @@ export default function App() {
   // Current active menu
   const [currentMenu, setCurrentMenu] = useState<
     | 'input-nilai'
+    | 'input-sikap'
     | 'identitas-santri'
     | 'push-santri'
     | 'import-export'
@@ -1163,6 +1166,12 @@ export default function App() {
             desc: 'Tulis, Lisan, Sikap, Ekskul, Absensi',
           },
           {
+            id: 'input-sikap' as const,
+            label: 'Input Sikap Santri',
+            icon: Heart,
+            desc: 'Sikap Spiritual & Sosial (Masal / Satuan)',
+          },
+          {
             id: 'identitas-santri' as const,
             label: 'Input Identitas Santri',
             icon: Users,
@@ -1448,6 +1457,17 @@ export default function App() {
             onSaveNilai={handleSaveNilai}
             onBatchSaveNilai={handleBatchSaveNilai}
             onRefreshData={handleRefreshData}
+          />
+        )}
+
+        {effectiveMenu === 'input-sikap' && (
+          <InputSikapView
+            santriList={scopedSantriList}
+            nilaiMap={nilaiMap}
+            settings={settings}
+            currentUser={currentUser}
+            onSaveNilai={handleSaveNilai}
+            onBatchSaveNilai={handleBatchSaveNilai}
           />
         )}
 
