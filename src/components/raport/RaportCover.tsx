@@ -70,14 +70,9 @@ export const RaportCover: React.FC<RaportCoverProps> = ({ santri, settings }) =>
         </div>
       </div>
 
-      {/* Semester & Year Section */}
+      {/* Year Section */}
       <div className="pb-16 flex flex-col items-center">
-        <div className="inline-block pb-1.5 border-b-2 border-slate-900">
-          <span className="text-sm sm:text-base font-bold tracking-widest text-slate-900 uppercase">
-            SEMESTER {settings.semester}
-          </span>
-        </div>
-        <p className="text-xs sm:text-sm font-medium tracking-widest text-slate-700 uppercase mt-4">
+        <p className="text-xs sm:text-sm font-medium tracking-widest text-slate-700 uppercase">
           TAHUN PELAJARAN {settings.tahunPelajaran}
         </p>
       </div>
