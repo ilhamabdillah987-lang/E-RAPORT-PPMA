@@ -128,6 +128,7 @@ export interface RaportSettings {
   tanggalKenaikanKelulusan: string;
   tanggalKenaikan?: string;
   logoUrl: string;
+  showWatermark?: boolean;
   customLogoByWali?: boolean;
   waliCustomized?: boolean;
   updatedAt?: string;

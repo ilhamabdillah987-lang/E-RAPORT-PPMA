@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Santri, RaportSettings, MataPelajaran, NilaiSantri } from '../../types';
 import { RaportKop } from './RaportKop';
+import { RaportWatermark } from './RaportWatermark';
 import { calculateSantriRerata } from '../../utils/helpers';
 import { Layers, FileSpreadsheet } from 'lucide-react';
 import { exportAllDataXLSX } from '../../utils/googleSheets';
@@ -45,8 +46,9 @@ export const RaportLegger: React.FC<RaportLeggerProps> = ({
     }));
 
   return (
-    <div className="print-page bg-white w-full max-w-[210mm] mx-auto min-h-[297mm] p-8 sm:p-10 print:p-0 flex flex-col justify-between shadow-xl shadow-slate-300/50 print:shadow-none border border-slate-300 print:border-none text-black font-sans">
-      <div>
+    <div className="print-page relative overflow-hidden bg-white w-full max-w-[210mm] mx-auto min-h-[297mm] p-8 sm:p-10 print:p-0 flex flex-col justify-between shadow-xl shadow-slate-300/50 print:shadow-none border border-slate-300 print:border-none text-black font-sans">
+      <RaportWatermark settings={settings} />
+      <div className="relative z-10">
         {/* Toggle Mode in UI (Hidden in Print) */}
         <div className="no-print flex justify-between items-center bg-slate-100 p-2.5 rounded-xl mb-4 border border-slate-200 text-xs">
           <div className="flex items-center gap-2">
@@ -189,7 +191,7 @@ export const RaportLegger: React.FC<RaportLeggerProps> = ({
       </div>
 
       {/* Signature Section */}
-      <div className="mt-10 pt-4 grid grid-cols-2 gap-8 text-xs sm:text-sm text-black">
+      <div className="mt-10 pt-4 grid grid-cols-2 gap-8 text-xs sm:text-sm text-black relative z-10">
         <div className="text-center flex flex-col items-center">
           <p className="font-bold">Mengetahui,</p>
           <p className="font-bold">Kepala Kepesantrenan</p>

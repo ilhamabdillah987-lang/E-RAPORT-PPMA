@@ -1095,6 +1095,43 @@ export default function App() {
     });
   };
 
+  const handleToggleWatermark = (showWatermark: boolean) => {
+    const now = new Date().toISOString();
+    if (currentUser?.role === 'walikelas') {
+      const waliKey = normalizeOwnerUsername(currentUser) || currentUser.id;
+      setSettings((prev) => {
+        const next: RaportSettings = {
+          ...prev,
+          showWatermark,
+          waliCustomized: true,
+          updatedAt: now,
+        };
+        if (waliKey) {
+          try {
+            localStorage.setItem(`alhikmah_settings_wali_${waliKey}`, JSON.stringify(next));
+          } catch (e) {}
+          syncWaliSettingsToFirestore(waliKey, next).catch(() => {});
+        }
+        return next;
+      });
+      return;
+    }
+
+    setSettings((prev) => {
+      const next: RaportSettings = { ...prev, showWatermark, updatedAt: now };
+      try {
+        localStorage.setItem('alhikmah_settings', JSON.stringify(next));
+      } catch (e) {}
+      syncSettingsToFirestore(next, currentUser?.email || currentUser?.username).catch(() => {});
+      fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(next),
+      }).catch(() => {});
+      return next;
+    });
+  };
+
   const handleBatchUpdateSantri = (updatedSubset: Santri[]) => {
     const now = new Date().toISOString();
     const updatedById = new Map(
@@ -1804,6 +1841,7 @@ export default function App() {
             mapelList={mapelList}
             nilaiMap={nilaiMap}
             currentUser={currentUser}
+            onToggleWatermark={handleToggleWatermark}
           />
         )}
 
@@ -1812,6 +1850,7 @@ export default function App() {
             settings={settings}
             currentUser={currentUser}
             onUpdateLogo={handleUpdateLogo}
+            onToggleWatermark={handleToggleWatermark}
           />
         )}
 

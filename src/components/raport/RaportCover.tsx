@@ -1,5 +1,6 @@
 import React from 'react';
 import { Santri, RaportSettings } from '../../types';
+import { RaportWatermark } from './RaportWatermark';
 
 interface RaportCoverProps {
   santri: Santri;
@@ -8,9 +9,11 @@ interface RaportCoverProps {
 
 export const RaportCover: React.FC<RaportCoverProps> = ({ santri, settings }) => {
   return (
-    <div className="print-page bg-white w-full max-w-[210mm] mx-auto min-h-[297mm] p-10 sm:p-12 print:p-0 flex flex-col justify-between items-center text-center shadow-xl shadow-slate-300/50 print:shadow-none border border-slate-300 print:border-none relative">
+    <div className="print-page bg-white w-full max-w-[210mm] mx-auto min-h-[297mm] p-10 sm:p-12 print:p-0 flex flex-col justify-between items-center text-center shadow-xl shadow-slate-300/50 print:shadow-none border border-slate-300 print:border-none relative overflow-hidden">
+      <RaportWatermark settings={settings} />
+
       {/* Top Logo Container */}
-      <div className="pt-10 flex flex-col items-center">
+      <div className="pt-10 flex flex-col items-center relative z-10">
         <div className="w-36 h-36 flex flex-col items-center justify-center mb-8">
           <img
             src={settings.logoUrl || '/logo-alhikmah.svg'}
@@ -40,7 +43,7 @@ export const RaportCover: React.FC<RaportCoverProps> = ({ santri, settings }) =>
       </div>
 
       {/* Santri Card Box */}
-      <div className="w-full max-w-md my-8 bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-xs print:border-2 print:border-black print:rounded-none print:shadow-none print:bg-white">
+      <div className="relative z-10 w-full max-w-md my-8 bg-white/70 border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-xs print:border-2 print:border-black print:rounded-none print:shadow-none print:bg-transparent">
         <div className="mb-6">
           <p className="text-[11px] font-medium tracking-widest text-slate-500 uppercase mb-2">
             NAMA SANTRI
@@ -71,7 +74,7 @@ export const RaportCover: React.FC<RaportCoverProps> = ({ santri, settings }) =>
       </div>
 
       {/* Bottom Spacer */}
-      <div className="pb-16" aria-hidden="true" />
+      <div className="pb-16 relative z-10" aria-hidden="true" />
     </div>
   );
 };

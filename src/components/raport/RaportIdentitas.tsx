@@ -1,5 +1,6 @@
 import React from 'react';
 import { Santri, RaportSettings } from '../../types';
+import { RaportWatermark } from './RaportWatermark';
 
 interface RaportIdentitasProps {
   santri: Santri;
@@ -8,8 +9,9 @@ interface RaportIdentitasProps {
 
 export const RaportIdentitas: React.FC<RaportIdentitasProps> = ({ santri, settings }) => {
   return (
-    <div className="print-page bg-white w-full max-w-[210mm] mx-auto min-h-[297mm] p-8 sm:p-10 print:p-0 flex flex-col justify-between shadow-xl shadow-slate-300/50 print:shadow-none border border-slate-300 print:border-none text-black font-sans">
-      <div>
+    <div className="print-page relative overflow-hidden bg-white w-full max-w-[210mm] mx-auto min-h-[297mm] p-8 sm:p-10 print:p-0 flex flex-col justify-between shadow-xl shadow-slate-300/50 print:shadow-none border border-slate-300 print:border-none text-black font-sans">
+      <RaportWatermark settings={settings} />
+      <div className="relative z-10">
         {/* Title */}
         <h2 className="text-center font-extrabold text-base sm:text-lg tracking-wider uppercase border-b-2 border-black pb-2.5 mb-5">
           KETERANGAN TENTANG DIRI PESERTA DIDIK
@@ -198,7 +200,7 @@ export const RaportIdentitas: React.FC<RaportIdentitasProps> = ({ santri, settin
       </div>
 
       {/* Bottom Footer: Photo Box & Signature */}
-      <div className="mt-4 pt-2 flex justify-between items-end">
+      <div className="mt-4 pt-2 flex justify-between items-end relative z-10">
         {/* Pas Foto 3x4 */}
         <div className="w-24 h-32 border-2 border-black flex flex-col items-center justify-center p-1 bg-white">
           {santri.fotoUrl ? (

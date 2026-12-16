@@ -2,6 +2,7 @@ import React from 'react';
 import { Santri, RaportSettings, MataPelajaran, NilaiSantri } from '../../types';
 import { RaportKop } from './RaportKop';
 import { RaportHeaderMeta } from './RaportHeaderMeta';
+import { RaportWatermark } from './RaportWatermark';
 import { calculateScoreLetter, isDashScore, parseScoreNumber } from '../../utils/helpers';
 
 interface RaportAkademikProps {
@@ -21,8 +22,9 @@ export const RaportAkademik: React.FC<RaportAkademikProps> = ({
   const categories = Array.from(new Set(mapelList.map((m) => m.kategori)));
 
   return (
-    <div className="print-page bg-white w-full max-w-[210mm] mx-auto min-h-[297mm] p-8 sm:p-10 print:p-0 flex flex-col justify-between shadow-xl shadow-slate-300/50 print:shadow-none border border-slate-300 print:border-none text-black font-sans">
-      <div>
+    <div className="print-page relative overflow-hidden bg-white w-full max-w-[210mm] mx-auto min-h-[297mm] p-8 sm:p-10 print:p-0 flex flex-col justify-between shadow-xl shadow-slate-300/50 print:shadow-none border border-slate-300 print:border-none text-black font-sans">
+      <RaportWatermark settings={settings} />
+      <div className="relative z-10">
         {/* Kop Surat */}
         <RaportKop settings={settings} />
 
@@ -70,7 +72,7 @@ export const RaportAkademik: React.FC<RaportAkademikProps> = ({
                 return (
                   <React.Fragment key={kategori}>
                     {/* Category Header Row */}
-                    <tr className="bg-slate-100 print:bg-transparent font-black border-t-2 border-b border-black">
+                    <tr className="bg-slate-100/75 print:bg-transparent font-black border-t-2 border-b border-black">
                       <td colSpan={7} className="border border-black px-3 py-1.5 text-black font-extrabold text-xs sm:text-sm uppercase tracking-wide">
                         {kategori}
                       </td>
@@ -137,7 +139,7 @@ export const RaportAkademik: React.FC<RaportAkademikProps> = ({
       </div>
 
       {/* Tanda Tangan & Tanggal Cetak Raport */}
-      <div className="mt-6 pt-2">
+      <div className="mt-6 pt-2 relative z-10">
         <div className="grid grid-cols-2 gap-8 text-xs sm:text-sm text-black">
           {/* Sisi Kiri: Orang Tua / Wali Santri */}
           <div className="text-center flex flex-col items-center">

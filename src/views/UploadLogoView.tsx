@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { RaportSettings, AppUser } from '../types';
-import { Upload, Trash2, CheckCircle2, Image as ImageIcon, RefreshCw, AlertCircle, ShieldCheck } from 'lucide-react';
+import { Upload, Trash2, CheckCircle2, Image as ImageIcon, RefreshCw, AlertCircle, ShieldCheck, Eye, EyeOff } from 'lucide-react';
 import { RaportKop } from '../components/raport/RaportKop';
 
 interface UploadLogoViewProps {
   settings: RaportSettings;
   currentUser?: AppUser | null;
   onUpdateLogo: (logoUrl: string) => void;
+  onToggleWatermark?: (showWatermark: boolean) => void;
 }
 
 const MAX_DATA_URL_LENGTH = 450_000; // ~330 KB so Firestore document always stays well under 1 MB
@@ -78,6 +79,7 @@ export const UploadLogoView: React.FC<UploadLogoViewProps> = ({
   settings,
   currentUser,
   onUpdateLogo,
+  onToggleWatermark,
 }) => {
   const [previewUrl, setPreviewUrl] = useState<string>(settings.logoUrl || '');
   const [isSaved, setIsSaved] = useState(false);
@@ -85,6 +87,7 @@ export const UploadLogoView: React.FC<UploadLogoViewProps> = ({
   const [isProcessing, setIsProcessing] = useState(false);
 
   const isWaliKelas = currentUser?.role === 'walikelas';
+  const showWatermark = settings.showWatermark !== false;
 
   useEffect(() => {
     setPreviewUrl(settings.logoUrl || '');
@@ -256,6 +259,45 @@ export const UploadLogoView: React.FC<UploadLogoViewProps> = ({
               ? 'Logo ini tersimpan otomatis dan langsung digunakan pada seluruh lembar cetak raport santri Anda.'
               : 'Logo ini akan langsung digunakan pada seluruh fungsi cetak raport dan tampilan kop surat.'}
           </p>
+
+          {onToggleWatermark && (
+            <div className="mt-5 w-full pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
+              <div>
+                <p className="text-xs font-bold text-slate-800">
+                  Watermark Logo di Tengah Lembar
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Tampilkan logo transparan di belakang isi tiap lembar raport
+                </p>
+              </div>
+              <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onToggleWatermark(true)}
+                  className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    showWatermark
+                      ? 'bg-emerald-700 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  Tampilkan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onToggleWatermark(false)}
+                  className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    !showWatermark
+                      ? 'bg-slate-800 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <EyeOff className="w-3.5 h-3.5" />
+                  Tidak Tampil
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

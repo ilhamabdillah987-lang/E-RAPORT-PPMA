@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { RaportSettings, AppUser } from '../types';
 import { KELAS_OPTIONS } from '../data/defaultData';
-import { Save, CheckCircle2, Settings as SettingsIcon, Calendar, User, Building, UserCheck, Image as ImageIcon } from 'lucide-react';
+import { Save, CheckCircle2, Settings as SettingsIcon, Calendar, User, Building, UserCheck, Image as ImageIcon, Eye, EyeOff } from 'lucide-react';
 
 interface SettingRaportViewProps {
   settings: RaportSettings;
@@ -43,15 +43,24 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
     return { ...settings };
   });
   const [saved, setSaved] = useState(false);
+  const prevSettingsRef = useRef(settings);
 
   useEffect(() => {
+    const prevSettings = prevSettingsRef.current;
+    prevSettingsRef.current = settings;
+
     if (!isDirty) {
       setFormData({ ...settings });
     } else {
-      // Keep logoUrl synced if updated via UploadLogoView
-      setFormData((prev) =>
-        prev.logoUrl !== settings.logoUrl ? { ...prev, logoUrl: settings.logoUrl } : prev
-      );
+      const externalLogoChanged = prevSettings.logoUrl !== settings.logoUrl;
+      const externalWatermarkChanged = prevSettings.showWatermark !== settings.showWatermark;
+      if (externalLogoChanged || externalWatermarkChanged) {
+        setFormData((prev) => ({
+          ...prev,
+          ...(externalLogoChanged ? { logoUrl: settings.logoUrl } : {}),
+          ...(externalWatermarkChanged ? { showWatermark: settings.showWatermark } : {}),
+        }));
+      }
     }
   }, [settings, isDirty]);
 
@@ -395,6 +404,46 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
                 </div>
               </div>
             )}
+
+            {/* Toggle Watermark Logo Tengah Halaman */}
+            <div className="sm:col-span-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <div>
+                  <p className="text-xs font-bold text-slate-800 uppercase">
+                    Watermark Logo di Tengah Tiap Lembar
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Menampilkan logo pesantren secara transparan di belakang isi setiap lembar raport
+                  </p>
+                </div>
+                <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => updateFormField({ ...formData, showWatermark: true })}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      formData.showWatermark !== false
+                        ? 'bg-emerald-700 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    Tampilkan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateFormField({ ...formData, showWatermark: false })}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      formData.showWatermark === false
+                        ? 'bg-slate-800 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <EyeOff className="w-3.5 h-3.5" />
+                    Tidak Tampil
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 

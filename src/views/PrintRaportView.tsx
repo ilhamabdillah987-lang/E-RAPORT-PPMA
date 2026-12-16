@@ -6,7 +6,7 @@ import { RaportAkademik } from '../components/raport/RaportAkademik';
 import { RaportSikap } from '../components/raport/RaportSikap';
 import { RaportEkstraAbsensi } from '../components/raport/RaportEkstraAbsensi';
 import { RaportLegger } from '../components/raport/RaportLegger';
-import { Printer, CheckSquare, Square, ZoomIn, ZoomOut, FileText, Check, AlertCircle } from 'lucide-react';
+import { Printer, CheckSquare, Square, ZoomIn, ZoomOut, AlertCircle, Eye, EyeOff } from 'lucide-react';
 
 interface PrintRaportViewProps {
   santriList: Santri[];
@@ -14,6 +14,7 @@ interface PrintRaportViewProps {
   mapelList: MataPelajaran[];
   nilaiMap: Record<string, NilaiSantri>;
   currentUser?: { id?: string; username?: string } | null;
+  onToggleWatermark?: (showWatermark: boolean) => void;
 }
 
 export const PrintRaportView: React.FC<PrintRaportViewProps> = ({
@@ -22,7 +23,9 @@ export const PrintRaportView: React.FC<PrintRaportViewProps> = ({
   mapelList,
   nilaiMap,
   currentUser,
+  onToggleWatermark,
 }) => {
+  const showWatermark = settings.showWatermark !== false;
   const ownerKey = (currentUser?.username || currentUser?.id || 'default').trim().toLowerCase();
   const printStorageKey = `alhikmah_print_opts_${ownerKey}`;
 
@@ -249,6 +252,45 @@ export const PrintRaportView: React.FC<PrintRaportViewProps> = ({
                 Hanya Legger Nilai
               </button>
             </div>
+
+            {onToggleWatermark && (
+              <div className="pt-2 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
+                <div className="min-w-0">
+                  <span className="text-xs font-bold text-slate-800 block">
+                    Watermark Logo (Tengah Tiap Lembar)
+                  </span>
+                  <span className="text-[11px] text-slate-500 block">
+                    Transparan agar tulisan raport tetap jelas terbaca
+                  </span>
+                </div>
+                <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onToggleWatermark(true)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      showWatermark
+                        ? 'bg-emerald-700 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    Tampilkan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onToggleWatermark(false)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      !showWatermark
+                        ? 'bg-slate-800 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <EyeOff className="w-3.5 h-3.5" />
+                    Tidak Tampil
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

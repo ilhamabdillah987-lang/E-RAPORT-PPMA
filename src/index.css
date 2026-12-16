@@ -16,6 +16,7 @@
 
 /* Standard A4 Screen & Print layout */
 .print-page {
+  position: relative;
   width: 100%;
   max-width: 210mm;
   min-height: 297mm;
@@ -89,6 +90,7 @@
 
   /* Each single A4 sheet */
   .print-page {
+    position: relative !important;
     background: #ffffff !important;
     background-color: #ffffff !important;
     box-shadow: none !important;
@@ -120,12 +122,12 @@
     break-after: auto !important;
   }
 
-  /* Table formatting: crisp black borders, transparent pure white backgrounds */
+  /* Table formatting: crisp black borders, transparent backgrounds so centered watermark remains visible */
   table {
     border-collapse: collapse !important;
     border-color: #000000 !important;
-    background: #ffffff !important;
-    background-color: #ffffff !important;
+    background: transparent !important;
+    background-color: transparent !important;
   }
 
   table tr,

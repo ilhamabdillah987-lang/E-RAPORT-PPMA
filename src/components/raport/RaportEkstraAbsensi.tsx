@@ -2,6 +2,7 @@ import React from 'react';
 import { Santri, RaportSettings, NilaiSantri } from '../../types';
 import { RaportKop } from './RaportKop';
 import { RaportHeaderMeta } from './RaportHeaderMeta';
+import { RaportWatermark } from './RaportWatermark';
 
 interface RaportEkstraAbsensiProps {
   santri: Santri;
@@ -18,8 +19,9 @@ export const RaportEkstraAbsensi: React.FC<RaportEkstraAbsensiProps> = ({
   const kehadiran = nilaiSantri?.kehadiran || { sakit: 0, izin: 0, tanpaKeterangan: 0 };
 
   return (
-    <div className="print-page bg-white w-full max-w-[210mm] mx-auto min-h-[297mm] p-8 sm:p-10 print:p-0 flex flex-col justify-between shadow-xl shadow-slate-300/50 print:shadow-none border border-slate-300 print:border-none text-black font-sans">
-      <div>
+    <div className="print-page relative overflow-hidden bg-white w-full max-w-[210mm] mx-auto min-h-[297mm] p-8 sm:p-10 print:p-0 flex flex-col justify-between shadow-xl shadow-slate-300/50 print:shadow-none border border-slate-300 print:border-none text-black font-sans">
+      <RaportWatermark settings={settings} />
+      <div className="relative z-10">
         {/* Kop Surat */}
         <RaportKop settings={settings} />
 
@@ -114,7 +116,7 @@ export const RaportEkstraAbsensi: React.FC<RaportEkstraAbsensiProps> = ({
       </div>
 
       {/* Signature Section */}
-      <div className="mt-16 pt-8 grid grid-cols-2 gap-8 text-xs sm:text-sm text-black">
+      <div className="mt-16 pt-8 grid grid-cols-2 gap-8 text-xs sm:text-sm text-black relative z-10">
         {/* Left: Orang Tua */}
         <div className="text-center flex flex-col items-center">
           <p className="font-bold">Mengetahui,</p>

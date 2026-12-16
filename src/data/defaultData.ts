@@ -16,6 +16,7 @@ export const DEFAULT_SETTINGS: RaportSettings = {
   namaKepalaKepesantrenan: '',
   tanggalKenaikanKelulusan: '25 Juni 2026',
   logoUrl: '',
+  showWatermark: true,
   googleSheetWebAppUrl: '',
 };
 

@@ -68,6 +68,7 @@ const INITIAL_SETTINGS = {
   namaKepalaKepesantrenan: '',
   tanggalKenaikanKelulusan: '25 Juni 2026',
   logoUrl: '',
+  showWatermark: true,
   googleSheetWebAppUrl: '',
 };
 
