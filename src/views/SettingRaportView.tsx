@@ -135,7 +135,6 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
               <input
                 type="text"
                 list="settingKelasList"
-                required
                 value={formData.namaKelas}
                 onChange={(e) => updateFormField({ ...formData, namaKelas: e.target.value })}
                 placeholder="e.g. 7 SMP / 7 MTS PUTRA & PUTRI"
@@ -160,7 +159,6 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
                 <Calendar className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  required
                   value={formData.tanggalCetak}
                   onChange={(e) => updateFormField({ ...formData, tanggalCetak: e.target.value })}
                   placeholder="e.g. 20 Desember 2025"
@@ -211,7 +209,6 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
                   <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
-                    required
                     value={formData.namaWaliKelas}
                     onChange={(e) => updateFormField({ ...formData, namaWaliKelas: e.target.value })}
                     placeholder="Masukkan nama lengkap & gelar wali kelas"
@@ -246,7 +243,6 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
                 <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  required
                   value={formData.namaKepalaKepesantrenan}
                   onChange={(e) =>
                     updateFormField({ ...formData, namaKepalaKepesantrenan: e.target.value })
@@ -269,7 +265,6 @@ export const SettingRaportView: React.FC<SettingRaportViewProps> = ({
                 <Calendar className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  required
                   value={formData.tanggalKenaikanKelulusan}
                   onChange={(e) => updateFormField({ ...formData, tanggalKenaikanKelulusan: e.target.value })}
                   placeholder="e.g. 25 Juni 2026"

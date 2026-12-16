@@ -132,7 +132,7 @@ export function mergeNilaiMaps(
 
 /**
  * Merges per-Wali-Kelas settings by updatedAt timestamp so local changes are never overwritten
- * by older snapshots on reload.
+ * by older or legacy (timestamp-less) snapshots on reload.
  */
 export function mergeWaliSettings(
   current: RaportSettings,
@@ -143,8 +143,19 @@ export function mergeWaliSettings(
   const curTime = parseTimestamp(current.updatedAt);
   const incTime = parseTimestamp(incoming.updatedAt);
 
-  if (curTime > 0 && incTime > 0 && curTime > incTime) {
-    // Current local settings are strictly newer; only backfill blank fields
+  if (curTime > 0 && curTime >= incTime) {
+    // Current local settings are newer (or incoming lacks an updatedAt timestamp); keep current values
+    return {
+      ...incoming,
+      ...current,
+      logoUrl: current.customLogoByWali
+        ? (current.logoUrl ?? '')
+        : current.logoUrl || incoming.logoUrl || '',
+    } as RaportSettings;
+  }
+
+  // If neither has updatedAt, still keep local customized fields if current.waliCustomized is set
+  if (curTime === 0 && incTime === 0 && current.waliCustomized) {
     return {
       ...incoming,
       ...current,
@@ -162,5 +173,31 @@ export function mergeWaliSettings(
       : current.customLogoByWali
       ? (current.logoUrl ?? '')
       : incoming.logoUrl || current.logoUrl || '',
+  };
+}
+
+/**
+ * Merges global school settings by updatedAt timestamp so saved Admin/default settings
+ * are never overwritten by stale server INITIAL_SETTINGS or older Firestore docs.
+ */
+export function mergeGlobalSettings(
+  current: RaportSettings,
+  incoming: Partial<RaportSettings>
+): RaportSettings {
+  if (!incoming || typeof incoming !== 'object') return current;
+
+  const curTime = parseTimestamp(current.updatedAt);
+  const incTime = parseTimestamp(incoming.updatedAt);
+
+  if (curTime > 0 && curTime >= incTime) {
+    return {
+      ...incoming,
+      ...current,
+    } as RaportSettings;
+  }
+
+  return {
+    ...current,
+    ...incoming,
   };
 }

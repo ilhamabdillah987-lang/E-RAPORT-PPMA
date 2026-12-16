@@ -67,6 +67,7 @@ import {
   mergeSantriLists,
   mergeNilaiMaps,
   mergeWaliSettings,
+  mergeGlobalSettings,
   markSantriDeleted,
   unmarkSantriDeleted,
 } from './utils/dataMerge';
@@ -418,7 +419,7 @@ export default function App() {
           incomingGlobal.tanggalKenaikanKelulusan ?? prevSettings.tanggalKenaikanKelulusan,
       };
     }
-    return { ...prevSettings, ...incomingGlobal };
+    return mergeGlobalSettings(prevSettings, incomingGlobal);
   };
 
   // Initial cleanup of old sample data from localStorage
@@ -541,12 +542,19 @@ export default function App() {
             localStorage.setItem('alhikmah_users', JSON.stringify(normalizedUsers));
           }
           if (data.settings && typeof data.settings === 'object') {
-            setSettings((prev) =>
-              mergeGlobalSettingsRespectingWali(prev, data.settings, currentUserRef.current)
-            );
-            try {
-              localStorage.setItem('alhikmah_settings', JSON.stringify(data.settings));
-            } catch (e) {}
+            setSettings((prev) => {
+              const merged = mergeGlobalSettingsRespectingWali(
+                prev,
+                data.settings,
+                currentUserRef.current
+              );
+              if (currentUserRef.current?.role !== 'walikelas') {
+                try {
+                  localStorage.setItem('alhikmah_settings', JSON.stringify(merged));
+                } catch (e) {}
+              }
+              return merged;
+            });
           }
           if (Array.isArray(data.santriList) && data.santriList.length > 0) {
             setSantriList((prev) => {
@@ -616,12 +624,19 @@ export default function App() {
       },
       onSettingsUpdate: (items) => {
         if (items && typeof items === 'object') {
-          setSettings((prev) =>
-            mergeGlobalSettingsRespectingWali(prev, items, currentUserRef.current)
-          );
-          try {
-            localStorage.setItem('alhikmah_settings', JSON.stringify(items));
-          } catch (e) {}
+          setSettings((prev) => {
+            const merged = mergeGlobalSettingsRespectingWali(
+              prev,
+              items,
+              currentUserRef.current
+            );
+            if (currentUserRef.current?.role !== 'walikelas') {
+              try {
+                localStorage.setItem('alhikmah_settings', JSON.stringify(merged));
+              } catch (e) {}
+            }
+            return merged;
+          });
         }
       },
       onMapelUpdate: (items) => {
