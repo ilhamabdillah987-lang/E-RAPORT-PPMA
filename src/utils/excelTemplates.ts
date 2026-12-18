@@ -612,6 +612,44 @@ export async function exportLeggerXLSX(
   saveAs(blob, `Rekap_Legger_Nilai_${cName.replace(/\s+/g, '_')}.xlsx`);
 }
 
+export interface LeggerExcelGroup {
+  sheetTitle: string;
+  santriList: Santri[];
+}
+
+export async function exportLeggerGroupsXLSX(
+  mapelList: MataPelajaran[],
+  groups: LeggerExcelGroup[],
+  nilaiMap: Record<string, NilaiSantri>,
+  settings: RaportSettings,
+  fileNameSuffix: string = 'Custom_Per_Kelas'
+) {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'E-Raport Pondok Pesantren Modern Al-Hikmah';
+
+  const usedSheetNames = new Set<string>();
+  const nonEmptyGroups = groups.filter((g) => g.santriList.length > 0);
+
+  if (nonEmptyGroups.length > 0) {
+    nonEmptyGroups.forEach((group, idx) => {
+      const sheetName = makeSafeSheetName(
+        group.sheetTitle || `Legger ${idx + 1}`,
+        usedSheetNames
+      );
+      populateLeggerWorksheet(workbook, sheetName, mapelList, group.santriList, nilaiMap);
+    });
+  } else {
+    populateLeggerWorksheet(workbook, 'Legger_Nilai', mapelList, [], nilaiMap);
+  }
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const safeSuffix = (fileNameSuffix || settings.namaKelas || 'Per_Kelas').replace(/\s+/g, '_');
+  saveAs(blob, `Rekap_Legger_Nilai_${safeSuffix}.xlsx`);
+}
+
 /**
  * 4. EXPORT ALL DATA RAPORT COMPLETE WORKBOOK (2 Sheets formatted like screenshots)
  * - Sheet 1: Identitas_Santri (Green header #00B050 + Yellow cells)

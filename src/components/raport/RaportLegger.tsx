@@ -12,6 +12,7 @@ interface RaportLeggerProps {
   mapelList: MataPelajaran[];
   nilaiMap: Record<string, NilaiSantri>;
   className?: string;
+  sheetLabel?: string;
   viewMode?: 'ringkas' | 'lengkap';
   onViewModeChange?: (mode: 'ringkas' | 'lengkap') => void;
 }
@@ -22,6 +23,7 @@ export const RaportLegger: React.FC<RaportLeggerProps> = ({
   mapelList,
   nilaiMap,
   className,
+  sheetLabel,
   viewMode: controlledViewMode,
   onViewModeChange,
 }) => {
@@ -68,7 +70,7 @@ export const RaportLegger: React.FC<RaportLeggerProps> = ({
         <div className="no-print flex flex-wrap justify-between items-center gap-2 bg-slate-100 p-2.5 rounded-xl mb-4 border border-slate-200 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-bold text-slate-700">
-              Legger {leggerClassName} ({santriList.length} Santri):
+              {sheetLabel ? `${sheetLabel} · ` : ''}Legger {leggerClassName} ({santriList.length} Santri):
             </span>
             <button
               type="button"

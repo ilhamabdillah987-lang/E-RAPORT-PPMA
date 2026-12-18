@@ -6,7 +6,7 @@ import { RaportAkademik } from '../components/raport/RaportAkademik';
 import { RaportSikap } from '../components/raport/RaportSikap';
 import { RaportEkstraAbsensi } from '../components/raport/RaportEkstraAbsensi';
 import { RaportLegger } from '../components/raport/RaportLegger';
-import { exportLeggerXLSX } from '../utils/excelTemplates';
+import { exportLeggerXLSX, exportLeggerGroupsXLSX } from '../utils/excelTemplates';
 import { Printer, CheckSquare, Square, ZoomIn, ZoomOut, AlertCircle, Eye, EyeOff, Layers, FileSpreadsheet } from 'lucide-react';
 
 interface PrintRaportViewProps {
@@ -72,14 +72,34 @@ export const PrintRaportView: React.FC<PrintRaportViewProps> = ({
     );
   }, [santriList, settings.namaKelas]);
 
-  const [leggerSplitMode, setLeggerSplitMode] = useState<'per-class' | 'combined'>(
-    savedPrintState?.leggerSplitMode === 'combined' ? 'combined' : 'per-class'
+  const [leggerSplitMode, setLeggerSplitMode] = useState<'per-class' | 'custom' | 'combined'>(
+    savedPrintState?.leggerSplitMode === 'combined'
+      ? 'combined'
+      : savedPrintState?.leggerSplitMode === 'custom'
+      ? 'custom'
+      : 'per-class'
   );
   const [leggerSelectedClass, setLeggerSelectedClass] = useState<string>(
     typeof savedPrintState?.leggerSelectedClass === 'string' && savedPrintState.leggerSelectedClass
       ? savedPrintState.leggerSelectedClass
       : 'all'
   );
+  const [leggerGroupAssignments, setLeggerGroupAssignments] = useState<Record<string, number>>(() => {
+    if (
+      savedPrintState?.leggerGroupAssignments &&
+      typeof savedPrintState.leggerGroupAssignments === 'object' &&
+      !Array.isArray(savedPrintState.leggerGroupAssignments)
+    ) {
+      return savedPrintState.leggerGroupAssignments as Record<string, number>;
+    }
+    return {};
+  });
+  const [leggerExcludedClasses, setLeggerExcludedClasses] = useState<string[]>(() => {
+    if (Array.isArray(savedPrintState?.leggerExcludedClasses)) {
+      return savedPrintState.leggerExcludedClasses.filter((x: unknown) => typeof x === 'string');
+    }
+    return [];
+  });
   const [leggerViewMode, setLeggerViewMode] = useState<'ringkas' | 'lengkap'>(
     savedPrintState?.leggerViewMode === 'lengkap' ? 'lengkap' : 'ringkas'
   );
@@ -124,6 +144,8 @@ export const PrintRaportView: React.FC<PrintRaportViewProps> = ({
           printOptions,
           leggerSplitMode,
           leggerSelectedClass,
+          leggerGroupAssignments,
+          leggerExcludedClasses,
           leggerViewMode,
         })
       );
@@ -134,6 +156,8 @@ export const PrintRaportView: React.FC<PrintRaportViewProps> = ({
     printOptions,
     leggerSplitMode,
     leggerSelectedClass,
+    leggerGroupAssignments,
+    leggerExcludedClasses,
     leggerViewMode,
     printStorageKey,
   ]);
@@ -195,6 +219,88 @@ export const PrintRaportView: React.FC<PrintRaportViewProps> = ({
     leggerSelectedClass === 'all'
       ? santriList
       : selectedClassGroup?.santri || santriList;
+
+  const maxSheetSlots = Math.max(2, classGroups.length);
+
+  const getAssignedSheetForClass = (classKey: string, fallbackIndex: number): number => {
+    const val = leggerGroupAssignments[classKey];
+    if (typeof val === 'number' && val >= 1 && val <= maxSheetSlots) {
+      return val;
+    }
+    return Math.min(fallbackIndex + 1, maxSheetSlots);
+  };
+
+  const handleAssignClassToSheet = (classKey: string, sheetNum: number) => {
+    setLeggerSplitMode('custom');
+    setLeggerGroupAssignments((prev) => {
+      const next: Record<string, number> = { ...prev };
+      classGroups.forEach((g, idx) => {
+        if (next[g.key] === undefined) {
+          next[g.key] = idx + 1;
+        }
+      });
+      next[classKey] = sheetNum;
+      return next;
+    });
+  };
+
+  const handleToggleIncludeClassInCustomLegger = (classKey: string) => {
+    setLeggerExcludedClasses((prev) =>
+      prev.includes(classKey) ? prev.filter((k) => k !== classKey) : [...prev, classKey]
+    );
+  };
+
+  const customLeggerBundles = useMemo(() => {
+    const bySheet = new Map<number, { classLabels: string[]; santri: Santri[] }>();
+    classGroups.forEach((g, idx) => {
+      if (leggerExcludedClasses.includes(g.key)) return;
+      const sheetNum = getAssignedSheetForClass(g.key, idx);
+      const entry = bySheet.get(sheetNum);
+      if (entry) {
+        entry.classLabels.push(g.label);
+        entry.santri.push(...g.santri);
+      } else {
+        bySheet.set(sheetNum, { classLabels: [g.label], santri: [...g.santri] });
+      }
+    });
+
+    return Array.from(bySheet.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([sheetNum, data], displayIdx) => ({
+        id: `custom-sheet-${sheetNum}`,
+        sheetLabel: `Lembar ${displayIdx + 1}`,
+        classLabel: data.classLabels.join(' / '),
+        santri: data.santri,
+      }));
+  }, [classGroups, leggerExcludedClasses, leggerGroupAssignments, maxSheetSlots]);
+
+  const handleExportLeggerExcel = () => {
+    if (leggerSplitMode === 'custom') {
+      exportLeggerGroupsXLSX(
+        mapelList,
+        customLeggerBundles.map((b) => ({
+          sheetTitle: `${b.sheetLabel} ${b.classLabel}`,
+          santriList: b.santri,
+        })),
+        nilaiMap,
+        settings,
+        customLeggerBundles.length === 1 ? customLeggerBundles[0].classLabel : 'Gabung_Pisah_Kelas'
+      );
+      return;
+    }
+
+    exportLeggerXLSX(
+      mapelList,
+      leggerSelectedClass === 'all' ? santriList : combinedLeggerSantri,
+      nilaiMap,
+      {
+        ...settings,
+        namaKelas: selectedClassGroup?.label || settings.namaKelas,
+      },
+      selectedClassGroup?.label || '',
+      leggerSelectedClass === 'all' && leggerSplitMode === 'per-class'
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -478,11 +584,11 @@ export const PrintRaportView: React.FC<PrintRaportViewProps> = ({
                 <Layers className="w-4 h-4 text-emerald-700 shrink-0" />
                 <div>
                   <h3 className="text-xs font-black uppercase tracking-wide text-emerald-950">
-                    Pengaturan Legger Nilai Per Kelas
+                    Pengaturan Penggabungan & Pemisahan Legger Per Kelas
                   </h3>
                   <p className="text-[11px] text-slate-600">
                     {classGroups.length > 1
-                      ? `Terdeteksi ${classGroups.length} kelas berbeda — setiap kelas dapat dicetak dan diurutkan rankingnya pada lembar terpisah.`
+                      ? `Terdeteksi ${classGroups.length} kelas — Anda bisa memisah per kelas, menggabung semua, atau mengatur bebas kelas mana yang digabung/dipisah.`
                       : `Menampilkan legger untuk kelas ${classGroups[0]?.label || settings.namaKelas}.`}
                   </p>
                 </div>
@@ -490,49 +596,50 @@ export const PrintRaportView: React.FC<PrintRaportViewProps> = ({
 
               <button
                 type="button"
-                onClick={() =>
-                  exportLeggerXLSX(
-                    mapelList,
-                    leggerSelectedClass === 'all' ? santriList : combinedLeggerSantri,
-                    nilaiMap,
-                    {
-                      ...settings,
-                      namaKelas: selectedClassGroup?.label || settings.namaKelas,
-                    },
-                    selectedClassGroup?.label || '',
-                    leggerSelectedClass === 'all' && leggerSplitMode === 'per-class'
-                  )
-                }
+                onClick={handleExportLeggerExcel}
                 className="flex items-center justify-center gap-1.5 px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5" />
-                {leggerSelectedClass === 'all' && leggerSplitMode === 'per-class' && classGroups.length > 1
+                {leggerSplitMode === 'custom'
+                  ? `Export Excel (${customLeggerBundles.length} Lembar)`
+                  : leggerSelectedClass === 'all' && leggerSplitMode === 'per-class' && classGroups.length > 1
                   ? 'Export Excel (Pisah Sheet Per Kelas)'
                   : `Export Excel (${selectedClassGroup?.label || 'Semua'})`}
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div className="space-y-3 text-xs">
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  Mode Pemisahan Lembar Legger
+                  Mode Pemisahan & Penggabungan Legger
                 </label>
-                <div className="flex items-center gap-1 p-1 bg-white border border-slate-200 rounded-xl">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 p-1 bg-white border border-slate-200 rounded-xl">
                   <button
                     type="button"
                     onClick={() => setLeggerSplitMode('per-class')}
-                    className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                    className={`py-2 px-3 rounded-lg text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                       leggerSplitMode === 'per-class'
                         ? 'bg-emerald-700 text-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    Pisah Per Kelas
+                    Pisah Semua Per Kelas
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLeggerSplitMode('custom')}
+                    className={`py-2 px-3 rounded-lg text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                      leggerSplitMode === 'custom'
+                        ? 'bg-emerald-700 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Atur Gabung / Pisah (2+1, dll)
                   </button>
                   <button
                     type="button"
                     onClick={() => setLeggerSplitMode('combined')}
-                    className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                    className={`py-2 px-3 rounded-lg text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                       leggerSplitMode === 'combined'
                         ? 'bg-slate-800 text-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -543,27 +650,149 @@ export const PrintRaportView: React.FC<PrintRaportViewProps> = ({
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  Pilih Kelas Legger yang Ditampilkan
-                </label>
-                <select
-                  value={leggerSelectedClass}
-                  onChange={(e) => setLeggerSelectedClass(e.target.value)}
-                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:ring-2 focus:ring-emerald-600"
-                >
-                  <option value="all">
-                    {leggerSplitMode === 'per-class'
-                      ? `Semua Kelas (${classGroups.length} Kelas — Dipisah Per Lembar)`
-                      : `Semua Kelas (${santriList.length} Santri Digabung)`}
-                  </option>
-                  {classGroups.map((g) => (
-                    <option key={g.key} value={g.key}>
-                      Kelas {g.label} ({g.santri.length} Santri)
+              {leggerSplitMode === 'custom' ? (
+                <div className="bg-white rounded-xl border border-emerald-200 p-3 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                    <span className="text-[11px] font-bold text-slate-700">
+                      Pilih lembar untuk masing-masing kelas (kelas dengan nomor lembar yang sama akan digabung dalam 1 ranking):
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const reset: Record<string, number> = {};
+                          classGroups.forEach((g, idx) => {
+                            reset[g.key] = idx + 1;
+                          });
+                          setLeggerGroupAssignments(reset);
+                          setLeggerExcludedClasses([]);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                      >
+                        Pisahkan Semua
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const allOne: Record<string, number> = {};
+                          classGroups.forEach((g) => {
+                            allOne[g.key] = 1;
+                          });
+                          setLeggerGroupAssignments(allOne);
+                          setLeggerExcludedClasses([]);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                      >
+                        Gabung Semua ke Lembar 1
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    {classGroups.map((g, idx) => {
+                      const isIncluded = !leggerExcludedClasses.includes(g.key);
+                      const assignedSheet = getAssignedSheetForClass(g.key, idx);
+                      return (
+                        <div
+                          key={g.key}
+                          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 rounded-xl border ${
+                            isIncluded
+                              ? 'bg-slate-50/70 border-slate-200'
+                              : 'bg-slate-100/50 border-slate-200/70 opacity-60'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleToggleIncludeClassInCustomLegger(g.key)}
+                            className="flex items-center gap-2 text-left cursor-pointer min-w-0"
+                          >
+                            {isIncluded ? (
+                              <CheckSquare className="w-4 h-4 text-emerald-600 shrink-0" />
+                            ) : (
+                              <Square className="w-4 h-4 text-slate-400 shrink-0" />
+                            )}
+                            <span className="font-bold text-slate-900 truncate">{g.label}</span>
+                            <span className="text-[11px] text-slate-500 shrink-0">
+                              · {g.santri.length} Santri
+                            </span>
+                          </button>
+
+                          {isIncluded && (
+                            <div className="flex items-center gap-1 flex-wrap">
+                              {maxSheetSlots <= 5 ? (
+                                Array.from({ length: maxSheetSlots }, (_, i) => i + 1).map((sheetNum) => (
+                                  <button
+                                    key={sheetNum}
+                                    type="button"
+                                    onClick={() => handleAssignClassToSheet(g.key, sheetNum)}
+                                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                                      assignedSheet === sheetNum
+                                        ? 'bg-emerald-700 text-white shadow-xs'
+                                        : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                                    }`}
+                                  >
+                                    Lembar {sheetNum}
+                                  </button>
+                                ))
+                              ) : (
+                                <select
+                                  value={assignedSheet}
+                                  onChange={(e) => handleAssignClassToSheet(g.key, Number(e.target.value))}
+                                  className="px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-[11px] font-bold text-slate-800"
+                                >
+                                  {Array.from({ length: maxSheetSlots }, (_, i) => i + 1).map((sheetNum) => (
+                                    <option key={sheetNum} value={sheetNum}>
+                                      Lembar {sheetNum}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Ringkasan susunan lembar */}
+                  <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="font-bold text-slate-800">Susunan Cetak:</span>
+                    {customLeggerBundles.length > 0 ? (
+                      customLeggerBundles.map((b) => (
+                        <span key={b.id} className="text-slate-700">
+                          <strong className="text-emerald-800">{b.sheetLabel}:</strong> {b.classLabel} ({b.santri.length} Santri)
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-rose-600 font-semibold">
+                        Pilih minimal 1 kelas untuk ditampilkan pada Legger.
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                    Pilih Kelas Legger yang Ditampilkan
+                  </label>
+                  <select
+                    value={leggerSelectedClass}
+                    onChange={(e) => setLeggerSelectedClass(e.target.value)}
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:ring-2 focus:ring-emerald-600"
+                  >
+                    <option value="all">
+                      {leggerSplitMode === 'per-class'
+                        ? `Semua Kelas (${classGroups.length} Kelas — Dipisah Per Lembar)`
+                        : `Semua Kelas (${santriList.length} Santri Digabung)`}
                     </option>
-                  ))}
-                </select>
-              </div>
+                    {classGroups.map((g) => (
+                      <option key={g.key} value={g.key}>
+                        Kelas {g.label} ({g.santri.length} Santri)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -648,10 +877,24 @@ export const PrintRaportView: React.FC<PrintRaportViewProps> = ({
             );
           })}
 
-          {/* 6. Legger Nilai (Pisah Per Kelas atau Gabungan) */}
+          {/* 6. Legger Nilai (Pisah Per Kelas, Atur Gabung/Pisah Bebas, atau Gabungan) */}
           {printOptions.legger &&
-            (leggerSplitMode === 'per-class' ? (
-              targetLeggerGroups.map((group) => (
+            (leggerSplitMode === 'custom' ? (
+              customLeggerBundles.map((bundle) => (
+                <RaportLegger
+                  key={bundle.id}
+                  santriList={bundle.santri}
+                  settings={settings}
+                  mapelList={mapelList}
+                  nilaiMap={nilaiMap}
+                  className={bundle.classLabel}
+                  sheetLabel={bundle.sheetLabel}
+                  viewMode={leggerViewMode}
+                  onViewModeChange={setLeggerViewMode}
+                />
+              ))
+            ) : leggerSplitMode === 'per-class' ? (
+              targetLeggerGroups.map((group, idx) => (
                 <RaportLegger
                   key={group.key}
                   santriList={group.santri}
@@ -659,6 +902,7 @@ export const PrintRaportView: React.FC<PrintRaportViewProps> = ({
                   mapelList={mapelList}
                   nilaiMap={nilaiMap}
                   className={group.label}
+                  sheetLabel={targetLeggerGroups.length > 1 ? `Lembar ${idx + 1}` : undefined}
                   viewMode={leggerViewMode}
                   onViewModeChange={setLeggerViewMode}
                 />
