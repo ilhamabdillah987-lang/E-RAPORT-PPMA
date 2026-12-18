@@ -151,16 +151,21 @@ export const DownloadDataRaportView: React.FC<DownloadDataRaportViewProps> = ({
     setTimeout(() => setDownloadSuccessMsg(''), 4000);
   };
 
-  // Download Legger Nilai Saja (.xlsx) - Styled matching Screenshot 92
-  const handleDownloadLeggerOnly = async () => {
+  // Download Legger Nilai Saja (.xlsx)
+  const handleDownloadLeggerOnly = async (splitByClass: boolean = false) => {
     await exportLeggerXLSX(
       mapelList,
       filteredSantri,
       nilaiMap,
       settings,
-      selectedClass === 'all' ? '' : selectedClass
+      selectedClass === 'all' ? '' : selectedClass,
+      splitByClass
     );
-    showSuccess('File Rekap Legger Nilai Raport Excel berhasil diunduh!');
+    showSuccess(
+      splitByClass
+        ? 'File Rekap Legger Nilai Per Kelas (terpisah per sheet kelas) berhasil diunduh!'
+        : 'File Rekap Legger Nilai Raport Excel berhasil diunduh!'
+    );
   };
 
   // Download Identitas Santri Saja (.xlsx) - Styled matching Screenshot 89
@@ -397,14 +402,37 @@ export const DownloadDataRaportView: React.FC<DownloadDataRaportViewProps> = ({
                   Format tabel legger nilai santri per mata pelajaran untuk pembagian raport dan pengarsipan wali kelas.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleDownloadLeggerOnly}
-                className="w-full py-2.5 px-4 bg-teal-50 hover:bg-teal-100 text-teal-900 font-bold rounded-xl text-xs border border-teal-200 flex items-center justify-center gap-2 cursor-pointer transition-all"
-              >
-                <ArrowDownToLine className="w-4 h-4" />
-                Download Legger (.xlsx)
-              </button>
+              <div className="space-y-2">
+                {selectedClass === 'all' && availableClasses.length > 1 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadLeggerOnly(true)}
+                      className="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer transition-all shadow-xs"
+                    >
+                      <ArrowDownToLine className="w-4 h-4" />
+                      Download Legger Pisah Per Kelas (.xlsx)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadLeggerOnly(false)}
+                      className="w-full py-2 px-4 bg-teal-50 hover:bg-teal-100 text-teal-900 font-bold rounded-xl text-[11px] border border-teal-200 flex items-center justify-center gap-2 cursor-pointer transition-all"
+                    >
+                      <ArrowDownToLine className="w-3.5 h-3.5" />
+                      Download Legger Gabungan (.xlsx)
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadLeggerOnly(false)}
+                    className="w-full py-2.5 px-4 bg-teal-50 hover:bg-teal-100 text-teal-900 font-bold rounded-xl text-xs border border-teal-200 flex items-center justify-center gap-2 cursor-pointer transition-all"
+                  >
+                    <ArrowDownToLine className="w-4 h-4" />
+                    Download Legger (.xlsx)
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Card 2: Identitas Buku Induk */}

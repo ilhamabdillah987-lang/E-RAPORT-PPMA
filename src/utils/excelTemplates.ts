@@ -386,17 +386,31 @@ export async function exportNilaiTemplate(
  * - Generates the complete Legger with Subject scores, averages, ranks, and attendance
  * - Formatted with Sage Green header and Yellow cells
  */
-export async function exportLeggerXLSX(
+function makeSafeSheetName(rawName: string, usedNames: Set<string>): string {
+  const sanitized = (rawName || 'Legger_Nilai')
+    .replace(/[\[\]:*?/\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim() || 'Legger_Nilai';
+
+  let candidate = sanitized.slice(0, 31);
+  let counter = 2;
+  while (usedNames.has(candidate.toLowerCase())) {
+    const suffix = ` (${counter})`;
+    candidate = `${sanitized.slice(0, 31 - suffix.length)}${suffix}`;
+    counter++;
+  }
+  usedNames.add(candidate.toLowerCase());
+  return candidate;
+}
+
+function populateLeggerWorksheet(
+  workbook: ExcelJS.Workbook,
+  sheetName: string,
   mapelList: MataPelajaran[],
   santriList: Santri[],
-  nilaiMap: Record<string, NilaiSantri>,
-  settings: RaportSettings,
-  className: string = ''
+  nilaiMap: Record<string, NilaiSantri>
 ) {
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'E-Raport Pondok Pesantren Modern Al-Hikmah';
-
-  const worksheet = workbook.addWorksheet('Legger_Nilai', {
+  const worksheet = workbook.addWorksheet(sheetName, {
     views: [{ showGridLines: true }],
   });
 
@@ -535,6 +549,60 @@ export async function exportLeggerXLSX(
       };
     }
   });
+}
+
+export async function exportLeggerXLSX(
+  mapelList: MataPelajaran[],
+  santriList: Santri[],
+  nilaiMap: Record<string, NilaiSantri>,
+  settings: RaportSettings,
+  className: string = '',
+  splitByClass: boolean = false
+) {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'E-Raport Pondok Pesantren Modern Al-Hikmah';
+
+  if (splitByClass) {
+    const groupsMap = new Map<string, { label: string; santri: Santri[] }>();
+    santriList.forEach((s) => {
+      const label = (s.kelasSaatIni || '').trim() || settings.namaKelas || 'Umum';
+      const key = label.toUpperCase();
+      const existing = groupsMap.get(key);
+      if (existing) {
+        existing.santri.push(s);
+      } else {
+        groupsMap.set(key, { label, santri: [s] });
+      }
+    });
+
+    const sortedGroups = Array.from(groupsMap.values()).sort((a, b) =>
+      a.label.localeCompare(b.label, 'id', { numeric: true, sensitivity: 'base' })
+    );
+
+    if (sortedGroups.length > 0) {
+      const usedSheetNames = new Set<string>();
+      sortedGroups.forEach((group) => {
+        const sheetName = makeSafeSheetName(`Legger ${group.label}`, usedSheetNames);
+        populateLeggerWorksheet(workbook, sheetName, mapelList, group.santri, nilaiMap);
+      });
+    } else {
+      populateLeggerWorksheet(workbook, 'Legger_Nilai', mapelList, santriList, nilaiMap);
+    }
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const fileLabel = className
+      ? className.replace(/\s+/g, '_')
+      : sortedGroups.length === 1
+      ? sortedGroups[0].label.replace(/\s+/g, '_')
+      : 'Per_Kelas';
+    saveAs(blob, `Rekap_Legger_Nilai_${fileLabel}.xlsx`);
+    return;
+  }
+
+  populateLeggerWorksheet(workbook, 'Legger_Nilai', mapelList, santriList, nilaiMap);
 
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], {

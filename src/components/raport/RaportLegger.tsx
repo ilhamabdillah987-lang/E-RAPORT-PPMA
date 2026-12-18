@@ -3,14 +3,17 @@ import { Santri, RaportSettings, MataPelajaran, NilaiSantri } from '../../types'
 import { RaportKop } from './RaportKop';
 import { RaportWatermark } from './RaportWatermark';
 import { calculateSantriRerata } from '../../utils/helpers';
-import { Layers, FileSpreadsheet } from 'lucide-react';
-import { exportAllDataXLSX } from '../../utils/googleSheets';
+import { FileSpreadsheet } from 'lucide-react';
+import { exportLeggerXLSX } from '../../utils/excelTemplates';
 
 interface RaportLeggerProps {
   santriList: Santri[];
   settings: RaportSettings;
   mapelList: MataPelajaran[];
   nilaiMap: Record<string, NilaiSantri>;
+  className?: string;
+  viewMode?: 'ringkas' | 'lengkap';
+  onViewModeChange?: (mode: 'ringkas' | 'lengkap') => void;
 }
 
 export const RaportLegger: React.FC<RaportLeggerProps> = ({
@@ -18,16 +21,28 @@ export const RaportLegger: React.FC<RaportLeggerProps> = ({
   settings,
   mapelList,
   nilaiMap,
+  className,
+  viewMode: controlledViewMode,
+  onViewModeChange,
 }) => {
-  const [viewMode, setViewMode] = useState<'ringkas' | 'lengkap'>('ringkas');
+  const [internalViewMode, setInternalViewMode] = useState<'ringkas' | 'lengkap'>('ringkas');
+  const viewMode = controlledViewMode ?? internalViewMode;
+  const setViewMode = (mode: 'ringkas' | 'lengkap') => {
+    if (onViewModeChange) {
+      onViewModeChange(mode);
+    } else {
+      setInternalViewMode(mode);
+    }
+  };
 
   const uniqueSantriClasses = Array.from(
     new Set(santriList.map((s) => (s.kelasSaatIni || '').trim()).filter(Boolean))
   );
   const leggerClassName =
-    uniqueSantriClasses.length > 0
+    className ||
+    (uniqueSantriClasses.length > 0
       ? uniqueSantriClasses.join(' / ')
-      : settings.namaKelas;
+      : settings.namaKelas);
 
   // Calculate scores and ranks
   const rankedSantri = santriList
@@ -50,24 +65,26 @@ export const RaportLegger: React.FC<RaportLeggerProps> = ({
       <RaportWatermark settings={settings} />
       <div className="relative z-10">
         {/* Toggle Mode in UI (Hidden in Print) */}
-        <div className="no-print flex justify-between items-center bg-slate-100 p-2.5 rounded-xl mb-4 border border-slate-200 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-700">Tampilan Legger:</span>
+        <div className="no-print flex flex-wrap justify-between items-center gap-2 bg-slate-100 p-2.5 rounded-xl mb-4 border border-slate-200 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-bold text-slate-700">
+              Legger {leggerClassName} ({santriList.length} Santri):
+            </span>
             <button
               type="button"
               onClick={() => setViewMode('ringkas')}
-              className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+              className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap ${
                 viewMode === 'ringkas'
                   ? 'bg-emerald-700 text-white shadow-xs'
                   : 'bg-white text-slate-700 hover:bg-slate-200'
               }`}
             >
-              Ringkas (Sesuai Contoh)
+              Ringkas
             </button>
             <button
               type="button"
               onClick={() => setViewMode('lengkap')}
-              className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+              className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap ${
                 viewMode === 'lengkap'
                   ? 'bg-emerald-700 text-white shadow-xs'
                   : 'bg-white text-slate-700 hover:bg-slate-200'
@@ -79,11 +96,19 @@ export const RaportLegger: React.FC<RaportLeggerProps> = ({
 
           <button
             type="button"
-            onClick={() => exportAllDataXLSX(santriList, mapelList, nilaiMap)}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold transition-all shadow-xs"
+            onClick={() =>
+              exportLeggerXLSX(
+                mapelList,
+                santriList,
+                nilaiMap,
+                { ...settings, namaKelas: leggerClassName },
+                leggerClassName
+              )
+            }
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold transition-all shadow-xs cursor-pointer whitespace-nowrap"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
-            Export Excel
+            Export Excel ({leggerClassName})
           </button>
         </div>
 
